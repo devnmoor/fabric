@@ -47,23 +47,29 @@ const variableBitsSchema = z
     message: `Variable size must be one of ${VARIABLE_BITS.join(', ')} bits`,
   });
 
+export const MAX_VARIABLES = 200;
+
 export const fabricProjectSchema = z.object({
   version: z.literal(1),
-  workspace: z
-    .object({
-      blocks: z
-        .object({
-          languageVersion: z.number().optional(),
-          blocks: z.array(z.record(z.unknown())).optional(),
-        })
-        .passthrough()
-        .optional(),
-      variables: z
-        .array(z.object({ id: z.string(), name: z.string(), type: z.string().optional() }).passthrough())
-        .optional(),
-    })
-    .passthrough(),
-  variableBits: z.record(variableBitsSchema),
+  workspace: z.looseObject({
+    blocks: z
+      .looseObject({
+        languageVersion: z.number().optional(),
+        blocks: z.array(z.record(z.string(), z.unknown())).max(2000).optional(),
+      })
+      .optional(),
+    variables: z
+      .array(
+        z.looseObject({
+          id: z.string().max(200),
+          name: z.string().max(100),
+          type: z.string().max(100).optional(),
+        }),
+      )
+      .max(MAX_VARIABLES)
+      .optional(),
+  }),
+  variableBits: z.record(z.string().max(200), variableBitsSchema),
   board: z.enum(BOARD_IDS),
 });
 
