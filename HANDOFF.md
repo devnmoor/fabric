@@ -3,7 +3,7 @@
 Working notes so the next work session can pick up exactly where the last one stopped. Update
 this file after every significant change.
 
-_Last updated: 2026-11-25 16:30 ET_
+_Last updated: 2026-11-25 16:40 ET_
 
 ## The user and what they asked for
 
@@ -19,11 +19,85 @@ The user (Nora) asked, in order:
    `devnmoor/fabric` (she chose private).
 4. "How do I run it, do I need to clone in VS Code?" Answered: clone with VS Code's
    **Git: Clone**, `npm install`, `npm run dev`, open http://localhost:5173.
-5. **Latest: "Users can't log in or sign up. Answer briefly what needs to be done."** See
-   _Current work_ below. Keep the answer to her short.
+5. "Users can't log in or sign up. Answer briefly what needs to be done." Fixed (below).
 6. Keep this HANDOFF.md checkpoint file current and save work incrementally.
 
-## Current work: login/sign-up bug (2026-11-25)
+## Round 2 requirements (2026-11-25 16:32 ET, verbatim intent)
+
+The user asked to continue developing Fabric with:
+
+1. Complete account creation, authentication, and persistent project saving.
+2. Support both SystemVerilog (`.sv`) and Verilog (`.v`) files.
+3. Expand the HDL blocks and components: easy for beginners, but don't oversimplify for
+   advanced users.
+4. A comprehensive debugging feature.
+5. An interactive FSM state-transition diagram designer and visualizer.
+6. An interactive datapath diagram designer and visualizer.
+7. Where feasible, generate these diagrams automatically from the user's HDL and let users
+   interact with them to understand hardware behavior.
+
+Process rules: checkpoint here after every significant step, commit and push milestones,
+document decisions, files, bugs and test status, and never break the auth fix from round 1.
+Interpret incomplete wording in the most useful, technically sound way and record assumptions.
+
+### Assumptions and interpretation
+
+- **(1) Accounts/saving** already worked end to end (sign-up, login, sessions, autosave). "Complete"
+  is read as closing the gaps: save-conflict detection between two tabs/devices (revision
+  numbers, HTTP 409), an explicit Save button and Ctrl/Cmd+S, a warning before leaving with
+  unsaved changes, saving every new kind of project content (HDL files, FSM and datapath
+  designs, diagram layouts), keeping a signed-out draft when you sign up (offer to save it),
+  duplicating projects, and a password reset path that needs no email service: teachers can
+  reset passwords for students in their classes, and an admin CLI script can reset anyone's.
+  Email-based reset is out of scope (no mail provider); documented.
+- **(2) SV/Verilog**: projects gain HDL files (`.sv` parsed as SystemVerilog, `.v` as
+  Verilog-2005) edited in a code editor with highlighting; import/export files; generated
+  code downloadable as `.v` or `.sv`. A project's "top" is either the block program or an HDL
+  module. HDL is parsed and elaborated by **Yosys** (already shipped as WebAssembly), which
+  supports the synthesizable SystemVerilog subset (no classes/UVM/assertions/interfaces
+  beyond basics). The HDL top module connects to the board by port name: any subset of
+  `clk`, `btn[3:0]`, `sw[3:0]`, `led[7:0]`, `display_value[31:0]`, `display_on`. A parameter
+  named `CLK_HZ`, if present, is set to 1000 in the simulator (1 tick = 1 ms, same as blocks)
+  and to the board clock in hardware builds.
+- **HDL simulation** runs in the browser on a cycle-based simulator for Yosys's coarse-grain
+  netlist (`$add`, `$mux`, `$dff`, `$mem_v2`, ...), single clock domain `clk` (posedge),
+  sync and async resets. The server runs Yosys (`POST /api/hdl/analyze`) and returns the
+  netlist; the browser simulates it. Unsupported constructs (latches, multiple clocks) give
+  clear errors.
+- **(3) Blocks**: add advanced operators (bitwise and/or/xor/not, shifts, bit select, bit
+  slice, concatenate, ≤ ≥ ≠), Scratch-style **lists** that become memories (RAM/register
+  arrays), and edge/event sensing. Advanced users can also drop to HDL files at any time.
+- **(4) Debugging**: one debugger for blocks and HDL: run/pause/step/step-N, breakpoints on
+  blocks, conditional breakpoints on signals (equals, changes, rises), waveform viewer with
+  cursor and zoom, watch values, history scrubbing (time travel), VCD export for GTKWave.
+- **(5) FSM**: visualizer generated automatically (each block script is an FSM; for HDL,
+  Yosys `fsm_detect`/`fsm_extract`, with SystemVerilog enum names; plus "observed FSM" built
+  from simulation for any register), with live current-state highlighting, click-to-source,
+  draggable layout. Designer: draw states and transitions with conditions and Moore outputs,
+  generates SystemVerilog that can be simulated, used as top or instantiated.
+- **(6) Datapath**: visualizer generated from the Yosys netlist of either the block program or
+  HDL (cells as components, buses as wires, live values during simulation, click-to-source).
+  Designer: place components (registers, adders, muxes, comparators, logic, constants,
+  inputs/outputs), wire ports, set widths; generates SystemVerilog.
+
+### Plan (milestones; tick when committed)
+
+- [ ] M1 Accounts/saving completion (revisions + 409, Save/Ctrl+S, unsaved warning, draft
+      kept on sign-up, duplicate, teacher password reset, admin reset script)
+- [ ] M2 Project format v2 (HDL files, top selection, designs, layouts; v1 migrates) + code
+      editor + import/export `.v`/`.sv`
+- [ ] M3 Yosys analysis endpoint + netlist simulator + HDL on the virtual board + HDL builds
+- [ ] M4 Advanced blocks (bitwise, shifts, slices, lists/memories)
+- [ ] M5 Debugger (breakpoints, waveforms, history, VCD)
+- [ ] M6 FSM visualizer (blocks, HDL, observed) + FSM designer
+- [ ] M7 Datapath visualizer + datapath designer
+- [ ] M8 Docs, e2e coverage, final CI
+
+### Progress log (newest last)
+
+- 16:40 Plan written. Starting M1.
+
+## Round 1 bug fix: login/sign-up in development (2026-11-25, done)
 
 **Cause.** In development (`npm run dev`), the browser talks to Vite on port 5173, which
 proxies `/api` to the server on port 3000. Vite's string shorthand
