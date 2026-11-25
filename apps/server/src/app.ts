@@ -51,7 +51,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         ? false
         : {
             level: config.LOG_LEVEL,
-            redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
+            redact: [
+              'req.headers.cookie',
+              'req.headers.authorization',
+              'res.headers["set-cookie"]',
+            ],
           },
     trustProxy: config.TRUST_PROXY,
     bodyLimit: 1024 * 1024,
@@ -96,10 +100,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       } catch {
         allowed = false;
       }
-      if (!allowed) return sendError(reply, forbidden('Requests from other websites are not allowed.'));
+      if (!allowed)
+        return sendError(reply, forbidden('Requests from other websites are not allowed.'));
     }
     const type = request.headers['content-type'] ?? '';
-    const hasBody = request.headers['content-length'] !== undefined && request.headers['content-length'] !== '0';
+    const hasBody =
+      request.headers['content-length'] !== undefined && request.headers['content-length'] !== '0';
     if (hasBody && !type.startsWith('application/json')) {
       return sendError(reply, new HttpError(415, 'unsupported_media_type', 'Send JSON.'));
     }
@@ -118,13 +124,26 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (error instanceof HttpError) return sendError(reply, error);
     const err = error as { statusCode?: number; code?: string; message?: string };
     if (err.statusCode === 429) {
-      return sendError(reply, new HttpError(429, 'rate_limited', 'Too many requests. Please slow down and try again soon.'));
+      return sendError(
+        reply,
+        new HttpError(
+          429,
+          'rate_limited',
+          'Too many requests. Please slow down and try again soon.',
+        ),
+      );
     }
     if (err.statusCode && err.statusCode >= 400 && err.statusCode < 500) {
-      return sendError(reply, new HttpError(err.statusCode, err.code ?? 'bad_request', err.message ?? 'Bad request.'));
+      return sendError(
+        reply,
+        new HttpError(err.statusCode, err.code ?? 'bad_request', err.message ?? 'Bad request.'),
+      );
     }
     request.log.error(error);
-    return sendError(reply, new HttpError(500, 'internal', 'Something went wrong on our side. Please try again.'));
+    return sendError(
+      reply,
+      new HttpError(500, 'internal', 'Something went wrong on our side. Please try again.'),
+    );
   });
 
   await app.register(healthRoutes, { prefix: '/api' });
@@ -141,8 +160,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   if (hasWeb) {
     await app.register(fastifyStatic, {
       root: config.webDist,
-      wildcard: false,
-      index: false,
+      index: ['index.html'],
       setHeaders: (res, path) => {
         if (path.includes(`${sep}assets${sep}`)) {
           res.header('Cache-Control', 'public, max-age=31536000, immutable');
@@ -153,7 +171,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     });
   }
   app.setNotFoundHandler((request, reply) => {
-    if (request.url.startsWith('/api/') || request.method !== 'GET' || !hasWeb) {
+    // Client-side routes (like /projects/123) get the app; missing files (like /assets/old.js) get a 404.
+    const path = request.url.split('?')[0] ?? '';
+    const looksLikeFile = /\.[a-z0-9]+$/i.test(path);
+    if (request.url.startsWith('/api/') || request.method !== 'GET' || !hasWeb || looksLikeFile) {
       return sendError(reply, new HttpError(404, 'not_found', 'Not found.'));
     }
     reply.header('Cache-Control', 'no-cache');
