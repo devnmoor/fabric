@@ -1,0 +1,30 @@
+{
+  "name": "@fabric/toolchain",
+  "version": "0.1.0",
+  "description": "Turns Fabric's Verilog into FPGA bitstreams with Yosys and nextpnr (YoWASP, WebAssembly)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && vitest run"
+  },
+  "dependencies": {
+    "@yowasp/nextpnr-himbaechel-gowin": "0.12.0-dev.870",
+    "@yowasp/nextpnr-ice40": "0.12.0-dev.870",
+    "@yowasp/yosys": "0.71.188-dev.1267",
+    "pyodide": "^314.0.8"
+  },
+  "devDependencies": {
+    "@fabric/core": "0.1.0"
+  }
+}

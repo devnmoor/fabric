@@ -1,0 +1,38 @@
+{
+  "name": "fabric",
+  "private": true,
+  "description": "Scratch-style blocks for real FPGA hardware",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/toolchain",
+    "apps/server",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "npm run build -w @fabric/core && npm run build -w @fabric/toolchain && npm run build -w @fabric/server && npm run build -w @fabric/web",
+    "dev": "npm run build -w @fabric/toolchain && node scripts/dev.mjs",
+    "start": "npm run start -w @fabric/server",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "npm run db:generate -w @fabric/server",
+    "db:migrate": "npm run db:migrate -w @fabric/server"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "~5.8",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^3.2.7"
+  }
+}
