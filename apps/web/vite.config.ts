@@ -24,7 +24,9 @@ export default defineConfig({
   plugins: [react(), blocklyMedia()],
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:3000' },
+    // Keep the browser's Host header so the API's same-origin check sees localhost:5173.
+    // (Vite's string shorthand would rewrite it to localhost:3000 and every login would get 403.)
+    proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: false } },
   },
   build: {
     outDir: 'dist',
