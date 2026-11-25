@@ -56,7 +56,9 @@ are `Secure` and won't stick: set `COOKIE_SECURE=false` or serve over HTTPS.
 ## Status of the commit for this fix
 
 - [x] Fix written and verified with curl
-- [ ] Committed and pushed to `main` (next step)
+- [x] Committed and pushed to `main` as `2c4ebc4` ("Fix sign-up and login in development")
+- [ ] CI result for `2c4ebc4` not yet checked
+- [x] User told what to do (`git pull`, restart `npm run dev`)
 
 ## Project state
 
