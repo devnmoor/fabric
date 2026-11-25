@@ -4,11 +4,20 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../app.js';
 import type { Database } from '../db/index.js';
-import { classes, classMembers, projects, tutorialProgress, users, type ClassRow, type User } from '../db/schema.js';
+import {
+  classes,
+  classMembers,
+  projects,
+  tutorialProgress,
+  users,
+  type ClassRow,
+  type User,
+} from '../db/schema.js';
 import { badRequest, conflict, forbidden, notFound, parse, uuidParam } from '../lib/http.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
-const newJoinCode = () => Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
+const newJoinCode = () =>
+  Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
 
 const createBody = z.object({ name: z.string().trim().min(1, 'Give the class a name.').max(80) });
 const joinBody = z.object({
@@ -48,11 +57,24 @@ export async function classRoutes(app: FastifyInstance) {
     const { name } = parse(createBody, request.body);
     for (let attempt = 0; attempt < 5; attempt++) {
       const joinCode = newJoinCode();
-      const taken = await db.select({ id: classes.id }).from(classes).where(eq(classes.joinCode, joinCode)).limit(1);
+      const taken = await db
+        .select({ id: classes.id })
+        .from(classes)
+        .where(eq(classes.joinCode, joinCode))
+        .limit(1);
       if (taken.length > 0) continue;
-      const [row] = await db.insert(classes).values({ id: randomUUID(), teacherId: me.id, name, joinCode }).returning();
+      const [row] = await db
+        .insert(classes)
+        .values({ id: randomUUID(), teacherId: me.id, name, joinCode })
+        .returning();
       return reply.status(201).send({
-        class: { id: row!.id, name: row!.name, joinCode: row!.joinCode, memberCount: 0, createdAt: row!.createdAt.toISOString() },
+        class: {
+          id: row!.id,
+          name: row!.name,
+          joinCode: row!.joinCode,
+          memberCount: 0,
+          createdAt: row!.createdAt.toISOString(),
+        },
       });
     }
     throw conflict('Could not create a class code. Please try again.');
@@ -77,7 +99,12 @@ export async function classRoutes(app: FastifyInstance) {
             .orderBy(desc(classes.createdAt))
         : [];
     const enrolled = await db
-      .select({ id: classes.id, name: classes.name, teacher: users.displayName, joinedAt: classMembers.joinedAt })
+      .select({
+        id: classes.id,
+        name: classes.name,
+        teacher: users.displayName,
+        joinedAt: classMembers.joinedAt,
+      })
       .from(classMembers)
       .innerJoin(classes, eq(classes.id, classMembers.classId))
       .innerJoin(users, eq(users.id, classes.teacherId))
@@ -89,22 +116,36 @@ export async function classRoutes(app: FastifyInstance) {
     };
   });
 
-  app.post('/join', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request) => {
-    const me = requireUser(request);
-    const { joinCode } = parse(joinBody, request.body);
-    const [row] = await db.select().from(classes).where(eq(classes.joinCode, joinCode)).limit(1);
-    if (!row) throw notFound('No class has that code. Check it with your teacher.');
-    if (row.teacherId === me.id) throw badRequest("You teach this class, so you don't need to join it.");
-    await db.insert(classMembers).values({ classId: row.id, userId: me.id }).onConflictDoNothing();
-    const [teacher] = await db.select({ displayName: users.displayName }).from(users).where(eq(users.id, row.teacherId));
-    return { class: { id: row.id, name: row.name, teacher: teacher?.displayName ?? '' } };
-  });
+  app.post(
+    '/join',
+    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request) => {
+      const me = requireUser(request);
+      const { joinCode } = parse(joinBody, request.body);
+      const [row] = await db.select().from(classes).where(eq(classes.joinCode, joinCode)).limit(1);
+      if (!row) throw notFound('No class has that code. Check it with your teacher.');
+      if (row.teacherId === me.id)
+        throw badRequest("You teach this class, so you don't need to join it.");
+      await db
+        .insert(classMembers)
+        .values({ classId: row.id, userId: me.id })
+        .onConflictDoNothing();
+      const [teacher] = await db
+        .select({ displayName: users.displayName })
+        .from(users)
+        .where(eq(users.id, row.teacherId));
+      return { class: { id: row.id, name: row.name, teacher: teacher?.displayName ?? '' } };
+    },
+  );
 
   app.get('/:id', async (request) => {
     const me = requireUser(request);
     const { id } = parse(uuidParam, request.params);
     const row = await loadClass(db, id);
-    const [teacher] = await db.select({ displayName: users.displayName }).from(users).where(eq(users.id, row.teacherId));
+    const [teacher] = await db
+      .select({ displayName: users.displayName })
+      .from(users)
+      .where(eq(users.id, row.teacherId));
     const summary = { id: row.id, name: row.name, teacher: teacher?.displayName ?? '' };
 
     if (row.teacherId !== me.id) {
@@ -113,7 +154,12 @@ export async function classRoutes(app: FastifyInstance) {
     }
 
     const members = await db
-      .select({ id: users.id, username: users.username, displayName: users.displayName, joinedAt: classMembers.joinedAt })
+      .select({
+        id: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        joinedAt: classMembers.joinedAt,
+      })
       .from(classMembers)
       .innerJoin(users, eq(users.id, classMembers.userId))
       .where(eq(classMembers.classId, id))
@@ -151,7 +197,13 @@ export async function classRoutes(app: FastifyInstance) {
     if (row.teacherId !== me.id) throw notFound('That class does not exist.');
     if (!(await isMember(db, id, userId))) throw notFound('That student is not in this class.');
     const rows = await db
-      .select({ id: projects.id, title: projects.title, board: projects.board, isPublic: projects.isPublic, updatedAt: projects.updatedAt })
+      .select({
+        id: projects.id,
+        title: projects.title,
+        board: projects.board,
+        isPublic: projects.isPublic,
+        updatedAt: projects.updatedAt,
+      })
       .from(projects)
       .where(eq(projects.ownerId, userId))
       .orderBy(desc(projects.updatedAt));
@@ -163,7 +215,9 @@ export async function classRoutes(app: FastifyInstance) {
     const { id, userId } = parse(memberParams, request.params);
     const row = await loadClass(db, id);
     if (row.teacherId !== me.id && userId !== me.id) throw forbidden();
-    await db.delete(classMembers).where(and(eq(classMembers.classId, id), eq(classMembers.userId, userId)));
+    await db
+      .delete(classMembers)
+      .where(and(eq(classMembers.classId, id), eq(classMembers.userId, userId)));
     return reply.status(204).send();
   });
 

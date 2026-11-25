@@ -48,9 +48,7 @@ export type Stmt =
   | { k: 'stop'; blockId: string };
 
 export type Hat =
-  | { kind: 'flag' }
-  | { kind: 'button'; index: number }
-  | { kind: 'receive'; message: string };
+  { kind: 'flag' } | { kind: 'button'; index: number } | { kind: 'receive'; message: string };
 
 export interface Script {
   hat: Hat;

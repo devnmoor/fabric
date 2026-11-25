@@ -9,3 +9,4 @@ coverage/
 .DS_Store
 *.tsbuildinfo
 /tmp/
+e2e-screenshots/

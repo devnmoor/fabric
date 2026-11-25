@@ -51,7 +51,11 @@ class Parser {
   private count(block: SerializedBlock): void {
     this.blockCount += 1;
     if (this.blockCount === MAX_BLOCKS + 1) {
-      this.diags.error('too-many-blocks', `This project has more than ${MAX_BLOCKS} blocks.`, block.id);
+      this.diags.error(
+        'too-many-blocks',
+        `This project has more than ${MAX_BLOCKS} blocks.`,
+        block.id,
+      );
     }
   }
 
@@ -83,7 +87,11 @@ class Parser {
           : '';
     const index = this.varIndexById.get(id);
     if (index === undefined) {
-      this.diags.error('unknown-variable', 'This block uses a variable that no longer exists.', block.id);
+      this.diags.error(
+        'unknown-variable',
+        'This block uses a variable that no longer exists.',
+        block.id,
+      );
       return -1;
     }
     return index;
@@ -140,7 +148,9 @@ class Parser {
       }
       case BLOCK.varGet: {
         const varIndex = this.varField(block);
-        return varIndex < 0 ? { k: 'num', value: 0, blockId: id } : { k: 'var', varIndex, blockId: id };
+        return varIndex < 0
+          ? { k: 'num', value: 0, blockId: id }
+          : { k: 'var', varIndex, blockId: id };
       }
       case BLOCK.add:
       case BLOCK.subtract:
@@ -156,10 +166,21 @@ class Parser {
             [BLOCK.mod]: '%',
           } as const
         )[block.type];
-        return { k: 'arith', op, a: this.num(block, 'A', depth), b: this.num(block, 'B', depth), blockId: id };
+        return {
+          k: 'arith',
+          op,
+          a: this.num(block, 'A', depth),
+          b: this.num(block, 'B', depth),
+          blockId: id,
+        };
       }
       case BLOCK.random:
-        return { k: 'random', from: this.num(block, 'FROM', depth), to: this.num(block, 'TO', depth), blockId: id };
+        return {
+          k: 'random',
+          from: this.num(block, 'FROM', depth),
+          to: this.num(block, 'TO', depth),
+          blockId: id,
+        };
       case BLOCK.timer:
         return { k: 'timer', blockId: id };
       default:
@@ -180,7 +201,13 @@ class Parser {
       case BLOCK.eq:
       case BLOCK.gt: {
         const op = ({ [BLOCK.lt]: '<', [BLOCK.eq]: '=', [BLOCK.gt]: '>' } as const)[block.type];
-        return { k: 'cmp', op, a: this.num(block, 'A', depth), b: this.num(block, 'B', depth), blockId: id };
+        return {
+          k: 'cmp',
+          op,
+          a: this.num(block, 'A', depth),
+          b: this.num(block, 'B', depth),
+          blockId: id,
+        };
       }
       case BLOCK.and:
       case BLOCK.or:
@@ -193,11 +220,23 @@ class Parser {
       case BLOCK.not:
         return { k: 'not', a: this.bool(block, 'A', depth), blockId: id };
       case BLOCK.buttonPressed:
-        return { k: 'button', index: this.indexField(block, 'BUTTON', BOARD_IO.buttons, 'Button'), blockId: id };
+        return {
+          k: 'button',
+          index: this.indexField(block, 'BUTTON', BOARD_IO.buttons, 'Button'),
+          blockId: id,
+        };
       case BLOCK.switchOn:
-        return { k: 'switch', index: this.indexField(block, 'SWITCH', BOARD_IO.switches, 'Switch'), blockId: id };
+        return {
+          k: 'switch',
+          index: this.indexField(block, 'SWITCH', BOARD_IO.switches, 'Switch'),
+          blockId: id,
+        };
       case BLOCK.ledIsOn:
-        return { k: 'ledIs', index: this.indexField(block, 'LED', BOARD_IO.leds, 'LED'), blockId: id };
+        return {
+          k: 'ledIs',
+          index: this.indexField(block, 'LED', BOARD_IO.leds, 'LED'),
+          blockId: id,
+        };
       default:
         this.diags.error('wrong-block-shape', 'This block does not give true or false here.', id);
         return { k: 'bool', value: false, blockId: id };
@@ -249,7 +288,12 @@ class Parser {
           blockId: id,
         };
       case BLOCK.ledToggle:
-        return { k: 'led', index: this.indexField(block, 'LED', BOARD_IO.leds, 'LED'), mode: 'toggle', blockId: id };
+        return {
+          k: 'led',
+          index: this.indexField(block, 'LED', BOARD_IO.leds, 'LED'),
+          mode: 'toggle',
+          blockId: id,
+        };
       case BLOCK.ledSet:
         return {
           k: 'ledSet',
@@ -297,7 +341,12 @@ class Parser {
       case BLOCK.forever:
         return { k: 'forever', body: this.body(block, 'DO', depth), blockId: id };
       case BLOCK.repeat:
-        return { k: 'repeat', times: this.num(block, 'TIMES', depth), body: this.body(block, 'DO', depth), blockId: id };
+        return {
+          k: 'repeat',
+          times: this.num(block, 'TIMES', depth),
+          body: this.body(block, 'DO', depth),
+          blockId: id,
+        };
       case BLOCK.repeatUntil:
         return {
           k: 'repeatUntil',
@@ -306,7 +355,13 @@ class Parser {
           blockId: id,
         };
       case BLOCK.if:
-        return { k: 'if', cond: this.bool(block, 'CONDITION', depth), then: this.body(block, 'DO', depth), else: null, blockId: id };
+        return {
+          k: 'if',
+          cond: this.bool(block, 'CONDITION', depth),
+          then: this.body(block, 'DO', depth),
+          else: null,
+          blockId: id,
+        };
       case BLOCK.ifElse:
         return {
           k: 'if',
@@ -319,7 +374,11 @@ class Parser {
         return { k: 'stop', blockId: id };
       default:
         if (HAT_TYPES.has(block.type)) {
-          this.diags.error('hat-in-stack', 'A "when" block can only go at the top of a script.', id);
+          this.diags.error(
+            'hat-in-stack',
+            'A "when" block can only go at the top of a script.',
+            id,
+          );
         } else {
           this.diags.error('unknown-block', `Fabric doesn't know the block "${block.type}".`, id);
         }
@@ -330,7 +389,11 @@ class Parser {
   message(block: SerializedBlock): string {
     const name = this.stringField(block, 'MESSAGE', '').trim();
     if (!name) {
-      this.diags.warning('empty-message', 'This message has no name, so it is called "message1".', block.id);
+      this.diags.warning(
+        'empty-message',
+        'This message has no name, so it is called "message1".',
+        block.id,
+      );
       return 'message1';
     }
     return name;
@@ -346,14 +409,23 @@ class Parser {
         return { hat: { kind: 'flag' }, blockId: block.id, body, x, y };
       case BLOCK.whenButton:
         return {
-          hat: { kind: 'button', index: this.indexField(block, 'BUTTON', BOARD_IO.buttons, 'Button') },
+          hat: {
+            kind: 'button',
+            index: this.indexField(block, 'BUTTON', BOARD_IO.buttons, 'Button'),
+          },
           blockId: block.id,
           body,
           x,
           y,
         };
       case BLOCK.whenReceive:
-        return { hat: { kind: 'receive', message: this.message(block) }, blockId: block.id, body, x, y };
+        return {
+          hat: { kind: 'receive', message: this.message(block) },
+          blockId: block.id,
+          body,
+          x,
+          y,
+        };
       default:
         return null;
     }

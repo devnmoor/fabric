@@ -59,7 +59,9 @@ export const projects = pgTable(
     data: jsonb('data').$type<FabricProject>().notNull(),
     board: text('board').notNull(),
     isPublic: boolean('is_public').notNull().default(false),
-    remixOfId: uuid('remix_of_id').references((): AnyPgColumn => projects.id, { onDelete: 'set null' }),
+    remixOfId: uuid('remix_of_id').references((): AnyPgColumn => projects.id, {
+      onDelete: 'set null',
+    }),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     sharedAt: timestamp('shared_at', { withTimezone: true }),
@@ -96,7 +98,10 @@ export const classMembers = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.classId, t.userId] }), index('class_members_user_idx').on(t.userId)],
+  (t) => [
+    primaryKey({ columns: [t.classId, t.userId] }),
+    index('class_members_user_idx').on(t.userId),
+  ],
 );
 
 export const tutorialProgress = pgTable(

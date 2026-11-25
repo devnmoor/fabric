@@ -17,7 +17,8 @@ const usernameParam = z.object({ username: z.string().trim().toLowerCase().max(4
 function decodeCursor(cursor: string): { sharedAt: Date; id: string } {
   const [time, id] = cursor.split('|');
   const sharedAt = new Date(time ?? '');
-  if (!id || Number.isNaN(sharedAt.getTime()) || !z.uuid().safeParse(id).success) throw badRequest('Bad cursor.');
+  if (!id || Number.isNaN(sharedAt.getTime()) || !z.uuid().safeParse(id).success)
+    throw badRequest('Bad cursor.');
   return { sharedAt, id };
 }
 
@@ -49,7 +50,12 @@ export async function galleryRoutes(app: FastifyInstance) {
     if (q) filters.push(ilike(projects.title, `%${escapeLike(q)}%`));
     if (cursor) {
       const c = decodeCursor(cursor);
-      filters.push(or(lt(projects.sharedAt, c.sharedAt), and(eq(projects.sharedAt, c.sharedAt), lt(projects.id, c.id)))!);
+      filters.push(
+        or(
+          lt(projects.sharedAt, c.sharedAt),
+          and(eq(projects.sharedAt, c.sharedAt), lt(projects.id, c.id)),
+        )!,
+      );
     }
     const rows = await db
       .select(card)
@@ -62,7 +68,8 @@ export async function galleryRoutes(app: FastifyInstance) {
     const last = page[page.length - 1];
     return {
       items: page.map(toCard),
-      nextCursor: rows.length > limit && last?.sharedAt ? `${last.sharedAt.toISOString()}|${last.id}` : null,
+      nextCursor:
+        rows.length > limit && last?.sharedAt ? `${last.sharedAt.toISOString()}|${last.id}` : null,
     };
   });
 

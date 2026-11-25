@@ -71,7 +71,10 @@ class Emitter {
         const name = `rnd${this.randomCount++}`;
         this.helpers.push(
           { decl: `wire [47:0] ${name}_m = {16'd0, lfsr_w} * 48'd${e.span};`, blockId: e.blockId },
-          { decl: `wire [31:0] ${name} = ${lit(32, e.lo)} + ${name}_m[47:16];`, blockId: e.blockId },
+          {
+            decl: `wire [31:0] ${name} = ${lit(32, e.lo)} + ${name}_m[47:16];`,
+            blockId: e.blockId,
+          },
         );
         return name;
       }
@@ -88,7 +91,8 @@ class Emitter {
             // Only powers of two reach here (the compiler turns other divisions into
             // multi-tick operations), so dividing is a shift and modulo is a mask.
             const d = e.b.k === 'num' ? e.b.value >>> 0 : 0;
-            if (d === 0 || (d & (d - 1)) !== 0) throw new Error('internal: division must be by a power of two');
+            if (d === 0 || (d & (d - 1)) !== 0)
+              throw new Error('internal: division must be by a power of two');
             const shift = Math.log2(d);
             return e.op === '/' ? `(${a} >> ${shift})` : `(${a} & ${lit(32, d - 1)})`;
           }
@@ -135,11 +139,18 @@ class Emitter {
   }
 
   /** Verilog right-hand side for a write; `showWires` maps bit-group ids to helper wires. */
-  private writeValue(write: Write, showWires: Map<string, string>, script: FsmScript, state: FsmState): string {
+  private writeValue(
+    write: Write,
+    showWires: Map<string, string>,
+    script: FsmScript,
+    state: FsmState,
+  ): string {
     const v = write.value;
     switch (v.k) {
       case 'const':
-        return write.target.k === 'var' || write.target.k === 'display' ? lit(32, v.value) : `1'b${v.value & 1}`;
+        return write.target.k === 'var' || write.target.k === 'display'
+          ? lit(32, v.value)
+          : `1'b${v.value & 1}`;
       case 'num':
         return this.num(v.expr);
       case 'bool':
@@ -150,7 +161,10 @@ class Emitter {
         if (!wire) {
           wire = `s${script.number}_show${state.id}`;
           showWires.set(key, wire);
-          this.helpers.push({ decl: `wire [31:0] ${wire} = ${this.num(v.expr)};`, blockId: state.blockId });
+          this.helpers.push({
+            decl: `wire [31:0] ${wire} = ${this.num(v.expr)};`,
+            blockId: state.blockId,
+          });
         }
         return `${wire}[${v.bit}]`;
       }
@@ -224,7 +238,8 @@ class Emitter {
         w.line(`      end else ${n}_cnt <= ${n}_cnt + ${lit(cntBits, 1)};`);
         w.line(`    end else ${n}_cnt <= ${lit(cntBits, 0)};`);
         w.line('  end');
-        if (port === 'btn') w.line(`  wire ${n}_edge = ${n}_db & ~${n}_prev;  // pressed this tick`);
+        if (port === 'btn')
+          w.line(`  wire ${n}_edge = ${n}_db & ~${n}_prev;  // pressed this tick`);
       });
     }
 
@@ -232,14 +247,18 @@ class Emitter {
     if (p.uses.random) {
       w.section('Random numbers: 16-bit linear-feedback shift register (changes every tick)');
       w.line(`  reg [15:0] lfsr = 16'h${LFSR_SEED.toString(16)};`);
-      w.line('  always @(posedge clk) lfsr <= {lfsr[14:0], lfsr[15] ^ lfsr[13] ^ lfsr[12] ^ lfsr[10]};');
+      w.line(
+        '  always @(posedge clk) lfsr <= {lfsr[14:0], lfsr[15] ^ lfsr[13] ^ lfsr[12] ^ lfsr[10]};',
+      );
       w.line("  wire [31:0] lfsr_w = {16'd0, lfsr};");
     }
 
     // ---- declarations (everything is declared before it is used)
     const preBits = bitsFor(p.cyclesPerMs - 1);
     if (p.uses.timer) {
-      w.section(`Timer: counts milliseconds (${p.cyclesPerMs.toLocaleString('en-US')} ticks per ms)`);
+      w.section(
+        `Timer: counts milliseconds (${p.cyclesPerMs.toLocaleString('en-US')} ticks per ms)`,
+      );
       w.line(`  reg [${preBits - 1}:0] timer_pre = ${lit(preBits, 0)};`);
       w.line("  reg [31:0] timer_ms = 32'd0;");
     }
@@ -258,7 +277,9 @@ class Emitter {
     w.line('  assign display_on = display_on_r;');
     if (p.messages.length > 0) {
       w.section('Messages: each is high for one tick after a broadcast');
-      p.messages.forEach((name, index) => w.line(`  reg msg${index} = 1'b0;  // "${safeText(name)}"`));
+      p.messages.forEach((name, index) =>
+        w.line(`  reg msg${index} = 1'b0;  // "${safeText(name)}"`),
+      );
     }
     if (p.scripts.length > 0) {
       w.section('Script state registers (state 0 = idle)');
@@ -295,21 +316,33 @@ class Emitter {
       this.registerBlock(varWrites, v.ident);
     });
     const ledWrites = writes.filter((x) => x.target.k === 'led');
-    const displayWrites = writes.filter((x) => x.target.k === 'display' || x.target.k === 'displayOn');
+    const displayWrites = writes.filter(
+      (x) => x.target.k === 'display' || x.target.k === 'displayOn',
+    );
     if (ledWrites.length + displayWrites.length > 0) {
       w.section('LED and display logic (later scripts win)');
       for (let i = 0; i < 8; i++) {
-        this.registerBlock(writes.filter((x) => x.target.k === 'led' && x.target.index === i), `led${i}`);
+        this.registerBlock(
+          writes.filter((x) => x.target.k === 'led' && x.target.index === i),
+          `led${i}`,
+        );
       }
-      this.registerBlock(writes.filter((x) => x.target.k === 'display'), 'display_value_r');
-      this.registerBlock(writes.filter((x) => x.target.k === 'displayOn'), 'display_on_r');
+      this.registerBlock(
+        writes.filter((x) => x.target.k === 'display'),
+        'display_value_r',
+      );
+      this.registerBlock(
+        writes.filter((x) => x.target.k === 'displayOn'),
+        'display_on_r',
+      );
     }
     p.messages.forEach((name, index) => {
       const senders = writes.filter((x) => x.target.k === 'message' && x.target.index === index);
       w.section(`Message "${safeText(name)}" logic`);
       w.line('  always @(posedge clk) begin');
       w.line(`    msg${index} <= 1'b0;`);
-      for (const s of senders) w.line(`    if (${s.cond}) msg${index} <= 1'b1;  // ${s.comment}`, s.blockId);
+      for (const s of senders)
+        w.line(`    if (${s.cond}) msg${index} <= 1'b1;  // ${s.comment}`, s.blockId);
       w.line('  end');
     });
     for (const script of p.scripts) {
@@ -330,7 +363,8 @@ class Emitter {
   ): void {
     if (writes.length === 0) return;
     this.w.line('  always @(posedge clk) begin');
-    for (const x of writes) this.w.line(`    if (${x.cond}) ${reg} <= ${x.rhs};  // ${x.comment}`, x.blockId);
+    for (const x of writes)
+      this.w.line(`    if (${x.cond}) ${reg} <= ${x.rhs};  // ${x.comment}`, x.blockId);
     this.w.line('  end');
   }
 
@@ -345,12 +379,16 @@ class Emitter {
       blockId: script.blockId,
     });
     if (tb > 0) out.push({ text: `  reg [${tb - 1}:0] s${n}_timer = ${lit(tb, 0)};` });
-    script.counterBits.forEach((bits, i) => out.push({ text: `  reg [${bits - 1}:0] s${n}_count${i} = ${lit(bits, 0)};` }));
+    script.counterBits.forEach((bits, i) =>
+      out.push({ text: `  reg [${bits - 1}:0] s${n}_count${i} = ${lit(bits, 0)};` }),
+    );
     for (let t = 0; t < script.temps; t++) out.push({ text: `  reg [31:0] s${n}_t${t} = 32'd0;` });
     if (script.usesMath) {
       const m = `s${n}_m`;
       out.push(
-        { text: `  // Script ${n} math unit: multiply/divide one bit per tick (33 ticks per operation).` },
+        {
+          text: `  // Script ${n} math unit: multiply/divide one bit per tick (33 ticks per operation).`,
+        },
         { text: `  reg [31:0] ${m}a = 32'd0, ${m}b = 32'd0, ${m}q = 32'd0, ${m}lo = 32'd0;` },
         { text: `  reg [32:0] ${m}r = 33'd0;` },
         { text: `  reg [5:0] ${m}cnt = 6'd0;` },
@@ -401,7 +439,10 @@ class Emitter {
           L(`      ${id}: if (${this.bool(s.cond)}) ${go(s.next)}  // ${s.label}`, b);
           break;
         case 'branch':
-          L(`      ${id}: if (${this.bool(s.cond)}) ${go(s.then)} else ${go(s.else)}  // ${s.label}`, b);
+          L(
+            `      ${id}: if (${this.bool(s.cond)}) ${go(s.then)} else ${go(s.else)}  // ${s.label}`,
+            b,
+          );
           break;
         case 'repeatInit': {
           const c = `s${script.number}_count${s.counter}`;
@@ -428,7 +469,11 @@ class Emitter {
           }
           const step =
             s.op === '*'
-              ? [`${m}a <= {1'b0, ${m}a[31:1]};`, `${m}b <= {${m}b[30:0], 1'b0};`, `${m}q <= ${m}_mul;`]
+              ? [
+                  `${m}a <= {1'b0, ${m}a[31:1]};`,
+                  `${m}b <= {${m}b[30:0], 1'b0};`,
+                  `${m}q <= ${m}_mul;`,
+                ]
               : [`${m}a <= {${m}a[30:0], 1'b0};`, `${m}r <= ${m}_rem;`, `${m}q <= ${m}_quo;`];
           const result = {
             '*': `${m}_mul`,
@@ -470,10 +515,15 @@ class Emitter {
     const restart: string[] = [`${st} <= ${this.stateLit(script, script.entry)};`];
     if (tb > 0) restart.push(`${tm} <= ${lit(tb, 0)};`);
     if (script.usesMath) restart.push(`s${script.number}_mcnt <= 6'd0;`);
-    script.counterBits.forEach((bits, i) => restart.push(`s${script.number}_count${i} <= ${lit(bits, 0)};`));
+    script.counterBits.forEach((bits, i) =>
+      restart.push(`s${script.number}_count${i} <= ${lit(bits, 0)};`),
+    );
     if (script.entry !== 0) {
       if (script.hat.kind === 'button') {
-        L(`    // Start when button ${script.hat.index} is pressed (only if idle).`, script.blockId);
+        L(
+          `    // Start when button ${script.hat.index} is pressed (only if idle).`,
+          script.blockId,
+        );
         L(`    if (${st} == ${lit(sb, 0)} && btn${script.hat.index}_edge) begin`, script.blockId);
         for (const r of restart) L(`      ${r}`, script.blockId);
         L('    end', script.blockId);

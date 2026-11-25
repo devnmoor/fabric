@@ -58,7 +58,11 @@ describe('compiler', () => {
       .script(whenFlag(), broadcast('hello'))
       .script(whenReceive('nobody-sends-this'), ledOn(1))
       .build();
-    project.workspace.blocks!.blocks!.push({ type: BLOCK.ledToggle, id: 'loose', fields: { LED: '1' } });
+    project.workspace.blocks!.blocks!.push({
+      type: BLOCK.ledToggle,
+      id: 'loose',
+      fields: { LED: '1' },
+    });
     const found = compileProject(project).diagnostics.map((d) => d.code);
     expect(found).toContain('no-hat');
     expect(found).toContain('message-unused');
@@ -83,7 +87,10 @@ describe('compiler', () => {
   });
 
   it('orders scripts top to bottom', () => {
-    const project = new ProjectBuilder().script(whenButton(1), ledOn(1)).script(whenFlag(), forever(ledOn(0))).build();
+    const project = new ProjectBuilder()
+      .script(whenButton(1), ledOn(1))
+      .script(whenFlag(), forever(ledOn(0)))
+      .build();
     project.workspace.blocks!.blocks![0]!.y = 900;
     const result = compileProject(project);
     expect(result.ast.scripts.map((s) => s.hat.kind)).toEqual(['flag', 'button']);

@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/dist
+.data
+e2e-screenshots
+apps/web/public/blockly-media
+*.log
+.env
+.env.*

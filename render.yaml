@@ -1,0 +1,26 @@
+# One-click deploy on Render: https://render.com/deploy?repo=https://github.com/devnmoor/fabric
+# Creates the web service (from the Dockerfile) and a PostgreSQL database.
+services:
+  - type: web
+    name: fabric
+    runtime: docker
+    # An FPGA build peaks at about 1.7 GB of memory, so use "standard" (2 GB) or larger
+    # and keep BUILD_CONCURRENCY at 1 per 2 GB.
+    plan: standard
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fabric-db
+          property: connectionString
+      - key: TRUST_PROXY
+        value: 'true'
+      - key: BUILD_CONCURRENCY
+        value: '1'
+
+databases:
+  - name: fabric-db
+    plan: basic-256mb
+    databaseName: fabric
+    user: fabric

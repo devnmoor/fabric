@@ -6,7 +6,11 @@ import type { BuildInput, BuildResult } from '@fabric/toolchain';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { openDatabase, type DatabaseHandle } from '../src/db/index.js';
-import { CachedBuildService, DisabledBuildService, type BuildService } from '../src/services/builds.js';
+import {
+  CachedBuildService,
+  DisabledBuildService,
+  type BuildService,
+} from '../src/services/builds.js';
 
 export class FakePool {
   calls: BuildInput[] = [];
@@ -46,22 +50,34 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-export async function createTestApp(options: { builds?: 'fake' | 'disabled'; env?: Record<string, string> } = {}): Promise<TestApp> {
+export async function createTestApp(
+  options: { builds?: 'fake' | 'disabled'; env?: Record<string, string> } = {},
+): Promise<TestApp> {
   const webDist = mkdtempSync(join(tmpdir(), 'fabric-web-'));
   mkdirSync(join(webDist, 'assets'));
-  writeFileSync(join(webDist, 'index.html'), '<!doctype html><title>Fabric</title><div id="root"></div>');
+  writeFileSync(
+    join(webDist, 'index.html'),
+    '<!doctype html><title>Fabric</title><div id="root"></div>',
+  );
   writeFileSync(join(webDist, 'assets', 'app-123.js'), 'console.log(1)');
-  const config = loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent', WEB_DIST: webDist, ...options.env });
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'silent',
+    WEB_DIST: webDist,
+    ...options.env,
+  });
   const database = await openDatabase({ url: process.env.TEST_DATABASE_URL });
   await database.migrate();
   if (process.env.TEST_DATABASE_URL) {
     // Shared Postgres: start from empty tables.
     await database.db.execute(
-      (await import('drizzle-orm')).sql`truncate users, sessions, projects, classes, class_members, tutorial_progress cascade`,
+      (await import('drizzle-orm'))
+        .sql`truncate users, sessions, projects, classes, class_members, tutorial_progress cascade`,
     );
   }
   const pool = new FakePool();
-  const builds: BuildService = options.builds === 'disabled' ? new DisabledBuildService() : new CachedBuildService(pool);
+  const builds: BuildService =
+    options.builds === 'disabled' ? new DisabledBuildService() : new CachedBuildService(pool);
   const app = await buildApp({ config, database, builds });
   return {
     app,
@@ -80,7 +96,12 @@ export class Client {
   private cookie = '';
   constructor(private readonly app: FastifyInstance) {}
 
-  async request(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): Promise<LightMyRequestResponse> {
+  async request(
+    method: string,
+    url: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<LightMyRequestResponse> {
     const res = await this.app.inject({
       method: method as 'GET',
       url,
@@ -106,7 +127,11 @@ export class Client {
   delete = (url: string, body?: unknown) => this.request('DELETE', url, body);
 
   async signup(username: string, role: 'student' | 'teacher' = 'student') {
-    const res = await this.post('/api/auth/signup', { username, password: 'correct horse battery', role });
+    const res = await this.post('/api/auth/signup', {
+      username,
+      password: 'correct horse battery',
+      role,
+    });
     if (res.statusCode !== 201) throw new Error(`signup failed: ${res.body}`);
     return res.json().user as { id: string; username: string };
   }

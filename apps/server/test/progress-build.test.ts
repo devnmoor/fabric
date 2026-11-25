@@ -18,7 +18,9 @@ describe('tutorial progress', () => {
     expect(pass.passed).toBe(true);
     const items = (await c.get('/api/progress')).json().items;
     expect(items.map((i: { tutorialId: string }) => i.tutorialId)).toEqual(['counter']);
-    expect((await c.post('/api/progress/nope', { project: tutorial.solution() })).statusCode).toBe(404);
+    expect((await c.post('/api/progress/nope', { project: tutorial.solution() })).statusCode).toBe(
+      404,
+    );
   });
 });
 
@@ -26,12 +28,22 @@ describe('hardware builds', () => {
   it('compiles the project, builds it, and returns the bitstream with flashing help', async () => {
     t = await createTestApp();
     const c = new Client(t.app);
-    expect((await c.post('/api/build', { project: getTutorial('blink')!.solution() })).statusCode).toBe(401);
+    expect(
+      (await c.post('/api/build', { project: getTutorial('blink')!.solution() })).statusCode,
+    ).toBe(401);
     await c.signup('builder');
-    const res = await c.post('/api/build', { project: getTutorial('reaction')!.solution(), board: 'icestick' });
+    const res = await c.post('/api/build', {
+      project: getTutorial('reaction')!.solution(),
+      board: 'icestick',
+    });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body).toMatchObject({ ok: true, board: 'icestick', filename: 'fabric.bin', timingMet: true });
+    expect(body).toMatchObject({
+      ok: true,
+      board: 'icestick',
+      filename: 'fabric.bin',
+      timingMet: true,
+    });
     expect(Buffer.from(body.bitstream, 'base64')).toEqual(Buffer.from([1, 2, 3, 4]));
     expect(body.flashCommands[0].command).toBe('iceprog fabric.bin');
     // The iCEstick has no buttons or display: the student is told.
@@ -65,6 +77,8 @@ describe('hardware builds', () => {
     const c = new Client(t.app);
     await c.signup('nobuild');
     expect((await c.get('/api/build/status')).json().enabled).toBe(false);
-    expect((await c.post('/api/build', { project: getTutorial('blink')!.solution() })).statusCode).toBe(503);
+    expect(
+      (await c.post('/api/build', { project: getTutorial('blink')!.solution() })).statusCode,
+    ).toBe(503);
   });
 });

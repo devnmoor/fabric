@@ -1,4 +1,10 @@
-import { boardConstraints, boardDiagnostics, boardTopVerilog, getBoard, type Board } from './boards/index.js';
+import {
+  boardConstraints,
+  boardDiagnostics,
+  boardTopVerilog,
+  getBoard,
+  type Board,
+} from './boards/index.js';
 import { compileProject } from './compiler/index.js';
 import type { Diagnostic } from './compiler/diagnostics.js';
 import type { BoardId, FabricProject } from './project.js';
@@ -16,7 +22,10 @@ export interface HardwareSources {
 }
 
 /** Compiles a project for a real board: Verilog for the design and its board wrapper, plus pin constraints. */
-export function prepareHardware(project: FabricProject, boardId: BoardId = project.board): HardwareSources {
+export function prepareHardware(
+  project: FabricProject,
+  boardId: BoardId = project.board,
+): HardwareSources {
   const board = getBoard(boardId);
   const result = compileProject(project, { clockHz: board.clockHz });
   if (!result.program) return { board, diagnostics: result.diagnostics };

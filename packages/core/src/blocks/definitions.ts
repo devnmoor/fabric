@@ -168,13 +168,15 @@ export const BLOCK_DEFINITIONS: BlockJson[] = [
   },
   {
     ...hat(BLOCK.whenButton, 'when button %1 pressed', [dropdown('BUTTON', BUTTON_OPTIONS)]),
-    tooltip: 'Runs when this button is pressed. If the script is already running, the press is ignored.',
+    tooltip:
+      'Runs when this button is pressed. If the script is already running, the press is ignored.',
   },
   {
     ...hat(BLOCK.whenReceive, 'when I receive %1', [
       { type: 'field_input', name: 'MESSAGE', text: 'message1' },
     ]),
-    tooltip: 'Runs when another script broadcasts this message. Restarts the script if it is already running.',
+    tooltip:
+      'Runs when another script broadcasts this message. Restarts the script if it is already running.',
   },
   stack(
     BLOCK.broadcast,
@@ -453,8 +455,18 @@ export const TOOLBOX = {
 /** Toolbox entries shown in the Variables category for a given variable. */
 export function variableToolboxBlocks(varId: string) {
   return [
-    { kind: 'block', type: BLOCK.varSet, fields: { VAR: { id: varId } }, inputs: { VALUE: shadowNum(0) } },
-    { kind: 'block', type: BLOCK.varChange, fields: { VAR: { id: varId } }, inputs: { VALUE: shadowNum(1) } },
+    {
+      kind: 'block',
+      type: BLOCK.varSet,
+      fields: { VAR: { id: varId } },
+      inputs: { VALUE: shadowNum(0) },
+    },
+    {
+      kind: 'block',
+      type: BLOCK.varChange,
+      fields: { VAR: { id: varId } },
+      inputs: { VALUE: shadowNum(1) },
+    },
     { kind: 'block', type: BLOCK.varGet, fields: { VAR: { id: varId } } },
   ];
 }

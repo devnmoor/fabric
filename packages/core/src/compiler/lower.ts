@@ -106,7 +106,11 @@ class ScriptLowerer {
           case '%':
             if (isConst(b)) {
               if (u32(b.value) === 0) {
-                this.lowering.diags.warning('divide-by-zero', 'Dividing by zero gives 0 in Fabric.', e.blockId);
+                this.lowering.diags.warning(
+                  'divide-by-zero',
+                  'Dividing by zero gives 0 in Fabric.',
+                  e.blockId,
+                );
                 return { k: 'num', value: 0, blockId: e.blockId };
               }
               if (isPowerOfTwo(u32(b.value))) return { ...e, a, b };
@@ -177,7 +181,13 @@ class ScriptLowerer {
   }
 
   private act(stmt: Stmt, writes: Write[], cont: number, ops: PendingOp[] = []): number {
-    const id = this.add<StateOf<'act'>>({ kind: 'act', blockId: stmt.blockId, label: this.label(stmt), writes, next: cont }).id;
+    const id = this.add<StateOf<'act'>>({
+      kind: 'act',
+      blockId: stmt.blockId,
+      label: this.label(stmt),
+      writes,
+      next: cont,
+    }).id;
     return this.chain(ops, id);
   }
 
@@ -188,7 +198,12 @@ class ScriptLowerer {
       case 'setVar': {
         this.lowering.noteNum(stmt.value);
         const value = this.hoistNum(stmt.value, ops);
-        return this.act(stmt, [{ target: { k: 'var', index: stmt.varIndex }, value: { k: 'num', expr: value } }], cont, ops);
+        return this.act(
+          stmt,
+          [{ target: { k: 'var', index: stmt.varIndex }, value: { k: 'num', expr: value } }],
+          cont,
+          ops,
+        );
       }
       case 'changeVar': {
         this.lowering.noteNum(stmt.by);
@@ -199,7 +214,12 @@ class ScriptLowerer {
           b: this.hoistNum(stmt.by, ops),
           blockId: stmt.blockId,
         };
-        return this.act(stmt, [{ target: { k: 'var', index: stmt.varIndex }, value: { k: 'num', expr: sum } }], cont, ops);
+        return this.act(
+          stmt,
+          [{ target: { k: 'var', index: stmt.varIndex }, value: { k: 'num', expr: sum } }],
+          cont,
+          ops,
+        );
       }
       case 'led': {
         uses.leds[stmt.index] = true;
@@ -207,7 +227,11 @@ class ScriptLowerer {
           stmt.mode === 'toggle'
             ? ({
                 k: 'bool',
-                expr: { k: 'not', a: { k: 'ledIs', index: stmt.index, blockId: stmt.blockId }, blockId: stmt.blockId },
+                expr: {
+                  k: 'not',
+                  a: { k: 'ledIs', index: stmt.index, blockId: stmt.blockId },
+                  blockId: stmt.blockId,
+                },
               } as const)
             : ({ k: 'const', value: stmt.mode === 'on' ? 1 : 0 } as const);
         return this.act(stmt, [{ target: { k: 'led', index: stmt.index }, value }], cont);
@@ -216,7 +240,12 @@ class ScriptLowerer {
         uses.leds[stmt.index] = true;
         this.lowering.noteBool(stmt.value);
         const value = this.hoistBool(stmt.value, ops);
-        return this.act(stmt, [{ target: { k: 'led', index: stmt.index }, value: { k: 'bool', expr: value } }], cont, ops);
+        return this.act(
+          stmt,
+          [{ target: { k: 'led', index: stmt.index }, value: { k: 'bool', expr: value } }],
+          cont,
+          ops,
+        );
       }
       case 'ledsShow': {
         this.lowering.noteNum(stmt.value);
@@ -251,14 +280,26 @@ class ScriptLowerer {
       }
       case 'displayClear':
         uses.display = true;
-        return this.act(stmt, [{ target: { k: 'displayOn' }, value: { k: 'const', value: 0 } }], cont);
+        return this.act(
+          stmt,
+          [{ target: { k: 'displayOn' }, value: { k: 'const', value: 0 } }],
+          cont,
+        );
       case 'resetTimer':
         uses.timer = true;
-        return this.act(stmt, [{ target: { k: 'timerReset' }, value: { k: 'const', value: 0 } }], cont);
+        return this.act(
+          stmt,
+          [{ target: { k: 'timerReset' }, value: { k: 'const', value: 0 } }],
+          cont,
+        );
       case 'broadcast': {
         const index = this.lowering.messageIndex(stmt.message);
         this.lowering.sent.add(index);
-        return this.act(stmt, [{ target: { k: 'message', index }, value: { k: 'const', value: 1 } }], cont);
+        return this.act(
+          stmt,
+          [{ target: { k: 'message', index }, value: { k: 'const', value: 1 } }],
+          cont,
+        );
       }
       case 'wait': {
         const clockHz = this.lowering.clockHz;
@@ -273,13 +314,25 @@ class ScriptLowerer {
         }
         const cycles = Math.min(MAX_CYCLES, Math.max(1, Math.round(exact)));
         this.maxWaitCycles = Math.max(this.maxWaitCycles, cycles);
-        return this.add<StateOf<'wait'>>({ kind: 'wait', blockId: stmt.blockId, label: this.label(stmt), cycles, next: cont }).id;
+        return this.add<StateOf<'wait'>>({
+          kind: 'wait',
+          blockId: stmt.blockId,
+          label: this.label(stmt),
+          cycles,
+          next: cont,
+        }).id;
       }
       case 'waitUntil': {
         this.lowering.noteBool(stmt.cond);
         const cond = this.hoistBool(stmt.cond, ops);
         if (ops.length === 0) {
-          return this.add<StateOf<'waitUntil'>>({ kind: 'waitUntil', blockId: stmt.blockId, label: this.label(stmt), cond, next: cont }).id;
+          return this.add<StateOf<'waitUntil'>>({
+            kind: 'waitUntil',
+            blockId: stmt.blockId,
+            label: this.label(stmt),
+            cond,
+            next: cont,
+          }).id;
         }
         // The condition needs multi-tick math: recompute it, test it, and loop until true.
         const test = this.add<StateOf<'branch'>>({
@@ -310,7 +363,12 @@ class ScriptLowerer {
         return this.chain(ops, id);
       }
       case 'forever': {
-        const head = this.add<StateOf<'goto'>>({ kind: 'goto', blockId: stmt.blockId, label: this.label(stmt), next: 0 });
+        const head = this.add<StateOf<'goto'>>({
+          kind: 'goto',
+          blockId: stmt.blockId,
+          label: this.label(stmt),
+          next: 0,
+        });
         head.next = this.block(stmt.body, head.id);
         return head.id;
       }
@@ -333,7 +391,11 @@ class ScriptLowerer {
         let times = stmt.times;
         this.lowering.noteNum(times);
         if (times.k === 'num' && times.value < 0) {
-          this.lowering.diags.warning('negative-repeat', 'Repeating a negative number of times does nothing.', stmt.blockId);
+          this.lowering.diags.warning(
+            'negative-repeat',
+            'Repeating a negative number of times does nothing.',
+            stmt.blockId,
+          );
           times = { ...times, value: 0 };
         }
         times = this.hoistNum(times, ops);
@@ -349,7 +411,14 @@ class ScriptLowerer {
           exit: cont,
         });
         head.body = this.block(stmt.body, head.id);
-        const init = this.add<StateOf<'repeatInit'>>({ kind: 'repeatInit', blockId: stmt.blockId, label, counter, times, next: head.id }).id;
+        const init = this.add<StateOf<'repeatInit'>>({
+          kind: 'repeatInit',
+          blockId: stmt.blockId,
+          label,
+          counter,
+          times,
+          next: head.id,
+        }).id;
         return this.chain(ops, init);
       }
       case 'stop':
@@ -491,7 +560,8 @@ function warnSharedWrites(program: Program, scripts: FsmScript[], diags: Diagnos
       if (state.kind !== 'act') continue;
       for (const w of state.writes) {
         let key: string | null = null;
-        if (w.target.k === 'var') key = `variable "${program.variables[w.target.index]?.name ?? '?'}"`;
+        if (w.target.k === 'var')
+          key = `variable "${program.variables[w.target.index]?.name ?? '?'}"`;
         else if (w.target.k === 'led') key = `LED ${w.target.index}`;
         if (!key) continue;
         const set = writers.get(key) ?? new Set<number>();
@@ -515,7 +585,11 @@ export interface LowerOptions {
 }
 
 /** Turns a parsed {@link Program} into the FSM hardware IR. */
-export function lowerProgram(program: Program, diags: DiagnosticBag, options: LowerOptions): FsmProgram {
+export function lowerProgram(
+  program: Program,
+  diags: DiagnosticBag,
+  options: LowerOptions,
+): FsmProgram {
   const { clockHz } = options;
   const lowering = new Lowering(diags, clockHz);
 
@@ -560,7 +634,10 @@ export function lowerProgram(program: Program, diags: DiagnosticBag, options: Lo
       diags.warning('message-unused', `Nothing listens for the message "${name}".`);
     }
     if (lowering.received.has(index) && !lowering.sent.has(index)) {
-      diags.warning('message-never-sent', `No script broadcasts "${name}", so its "when I receive" script never runs.`);
+      diags.warning(
+        'message-never-sent',
+        `No script broadcasts "${name}", so its "when I receive" script never runs.`,
+      );
     }
   });
 

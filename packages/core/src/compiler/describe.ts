@@ -2,7 +2,10 @@ import type { BoolExpr, Hat, NumExpr, Stmt, Variable } from './ast.js';
 
 /** Removes characters that could break a single-line comment. */
 export function safeText(text: string): string {
-  return text.replace(/[^\x20-\x7e]/g, '?').replace(/\*\//g, '* /').slice(0, 80);
+  return text
+    .replace(/[^\x20-\x7e]/g, '?')
+    .replace(/\*\//g, '* /')
+    .slice(0, 80);
 }
 
 export function describeNum(e: NumExpr, vars: Variable[]): string {

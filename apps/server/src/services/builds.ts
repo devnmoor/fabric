@@ -39,7 +39,8 @@ export class CachedBuildService implements BuildService {
     const promise = this.pool.submit(input).then((result) => {
       if (result.ok) {
         this.cache.set(key, result);
-        while (this.cache.size > this.maxEntries) this.cache.delete(this.cache.keys().next().value!);
+        while (this.cache.size > this.maxEntries)
+          this.cache.delete(this.cache.keys().next().value!);
       }
       return result;
     });
@@ -64,7 +65,12 @@ export class CachedBuildService implements BuildService {
 export class DisabledBuildService implements BuildService {
   readonly enabled = false;
   build(): Promise<BuildResult> {
-    return Promise.resolve({ ok: false, error: 'Hardware builds are turned off on this server.', log: '', durationMs: 0 });
+    return Promise.resolve({
+      ok: false,
+      error: 'Hardware builds are turned off on this server.',
+      log: '',
+      durationMs: 0,
+    });
   }
   stats() {
     return { enabled: false, running: 0, queued: 0, workers: 0 };

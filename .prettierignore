@@ -4,3 +4,5 @@ coverage
 .data
 package-lock.json
 apps/server/drizzle/meta
+e2e-screenshots
+apps/web/public/blockly-media

@@ -21,7 +21,10 @@ export interface CompileResult {
 }
 
 /** Compiles a project into the FSM hardware IR used by the simulator and the Verilog generator. */
-export function compileProject(project: FabricProject, options: CompileOptions = {}): CompileResult {
+export function compileProject(
+  project: FabricProject,
+  options: CompileOptions = {},
+): CompileResult {
   const clockHz = options.clockHz ?? SIM_CLOCK_HZ;
   if (!Number.isFinite(clockHz) || clockHz < 1) throw new RangeError('clockHz must be at least 1');
   const diags = new DiagnosticBag();

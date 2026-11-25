@@ -62,7 +62,9 @@ export function samplePrograms(): SampleProgram[] {
 
   list.push({
     name: 'blink',
-    project: new ProjectBuilder().script(whenFlag(), forever(ledOn(0), wait(0.05), ledOff(0), wait(0.03))).build(),
+    project: new ProjectBuilder()
+      .script(whenFlag(), forever(ledOn(0), wait(0.05), ledOff(0), wait(0.03)))
+      .build(),
     ticks: 400,
     stimulus: [],
   });
@@ -87,7 +89,13 @@ export function samplePrograms(): SampleProgram[] {
     const p = new ProjectBuilder();
     const presses = p.variable('presses', 8);
     p.script(whenFlag(), forever(setLed(0, buttonPressed(0)), setLed(1, switchOn(2))));
-    p.script(whenButton(1), changeVar(presses, 1), showOnDisplay(variable(presses)), toggleLed(7), wait(0.02));
+    p.script(
+      whenButton(1),
+      changeVar(presses, 1),
+      showOnDisplay(variable(presses)),
+      toggleLed(7),
+      wait(0.02),
+    );
     list.push({
       name: 'buttons-and-switches',
       project: p.build(),
@@ -130,7 +138,12 @@ export function samplePrograms(): SampleProgram[] {
     p.script(
       whenFlag(),
       resetTimer(),
-      repeatUntil(gt(timer(), 40), setVar(r, random(3, 9)), showOnLeds(random(200, 10)), setVar(t, timer())),
+      repeatUntil(
+        gt(timer(), 40),
+        setVar(r, random(3, 9)),
+        showOnLeds(random(200, 10)),
+        setVar(t, timer()),
+      ),
       waitUntil(gt(timer(), 60)),
       showOnDisplay(timer()),
       repeat(random(1, 4), changeVar(r, 100)),
@@ -159,7 +172,11 @@ export function samplePrograms(): SampleProgram[] {
       broadcast('again'),
     );
     p.script(whenReceive('again'), setVar(b, multiply(variable(a), variable(a))), toggleLed(7));
-    p.script(whenButton(0), setVar(c, divide(65535, add(variable(c), 1))), showOnDisplay(variable(c)));
+    p.script(
+      whenButton(0),
+      setVar(c, divide(65535, add(variable(c), 1))),
+      showOnDisplay(variable(c)),
+    );
     list.push({
       name: 'multi-tick-math',
       project: p.build(),

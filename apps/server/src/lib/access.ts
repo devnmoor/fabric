@@ -3,7 +3,11 @@ import type { Database } from '../db/index.js';
 import { classes, classMembers, type Project, type User } from '../db/schema.js';
 
 /** True when `teacher` teaches a class that `studentId` is in. */
-export async function teachesStudent(db: Database, teacher: User, studentId: string): Promise<boolean> {
+export async function teachesStudent(
+  db: Database,
+  teacher: User,
+  studentId: string,
+): Promise<boolean> {
   if (teacher.role !== 'teacher') return false;
   const rows = await db
     .select({ id: classes.id })
@@ -15,7 +19,11 @@ export async function teachesStudent(db: Database, teacher: User, studentId: str
 }
 
 /** Who can see a project: its owner, anyone if it's shared, and the owner's teachers. */
-export async function canViewProject(db: Database, user: User | null, project: Project): Promise<boolean> {
+export async function canViewProject(
+  db: Database,
+  user: User | null,
+  project: Project,
+): Promise<boolean> {
   if (project.isPublic) return true;
   if (!user) return false;
   if (project.ownerId === user.id) return true;

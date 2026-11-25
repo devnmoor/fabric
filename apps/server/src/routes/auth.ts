@@ -4,7 +4,12 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../app.js';
 import { DUMMY_HASH_PROMISE, hashPassword, verifyPassword } from '../auth/password.js';
-import { createSession, deleteSession, deleteUserSessions, SESSION_COOKIE } from '../auth/sessions.js';
+import {
+  createSession,
+  deleteSession,
+  deleteUserSessions,
+  SESSION_COOKIE,
+} from '../auth/sessions.js';
 import { ROLES, users } from '../db/schema.js';
 import { badRequest, conflict, HttpError, parse } from '../lib/http.js';
 import { publicUser } from '../lib/users.js';
@@ -27,7 +32,10 @@ const signupBody = z.object({
   email: z.email().max(254).optional(),
 });
 
-const loginBody = z.object({ username: z.string().trim().toLowerCase().max(40), password: z.string().max(200) });
+const loginBody = z.object({
+  username: z.string().trim().toLowerCase().max(40),
+  password: z.string().max(200),
+});
 
 const updateBody = z
   .object({
@@ -35,7 +43,9 @@ const updateBody = z
     currentPassword: z.string().max(200).optional(),
     newPassword: password.optional(),
   })
-  .refine((b) => !b.newPassword || b.currentPassword, { message: 'Enter your current password to change it.' });
+  .refine((b) => !b.newPassword || b.currentPassword, {
+    message: 'Enter your current password to change it.',
+  });
 
 const deleteBody = z.object({ password: z.string().max(200) });
 
@@ -58,10 +68,18 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post('/signup', authLimit, async (request, reply) => {
     const body = parse(signupBody, request.body);
-    const existing = await db.select({ id: users.id }).from(users).where(eq(users.username, body.username)).limit(1);
+    const existing = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.username, body.username))
+      .limit(1);
     if (existing.length > 0) throw conflict('That username is taken. Try another one.');
     if (body.email) {
-      const email = await db.select({ id: users.id }).from(users).where(eq(users.email, body.email.toLowerCase())).limit(1);
+      const email = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, body.email.toLowerCase()))
+        .limit(1);
       if (email.length > 0) throw conflict('That email already has an account.');
     }
     const [user] = await db
@@ -82,7 +100,10 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/login', authLimit, async (request, reply) => {
     const body = parse(loginBody, request.body);
     const [user] = await db.select().from(users).where(eq(users.username, body.username)).limit(1);
-    const ok = await verifyPassword(body.password, user?.passwordHash ?? (await DUMMY_HASH_PROMISE));
+    const ok = await verifyPassword(
+      body.password,
+      user?.passwordHash ?? (await DUMMY_HASH_PROMISE),
+    );
     if (!user || !ok) throw new HttpError(401, 'invalid_login', 'Wrong username or password.');
     await startSession(reply, user.id);
     return { user: publicUser(user) };
@@ -120,7 +141,8 @@ export async function authRoutes(app: FastifyInstance) {
   app.delete('/me', authLimit, async (request, reply) => {
     const me = requireUser(request);
     const body = parse(deleteBody, request.body);
-    if (!(await verifyPassword(body.password, me.passwordHash))) throw badRequest('That password is not right.');
+    if (!(await verifyPassword(body.password, me.passwordHash)))
+      throw badRequest('That password is not right.');
     await db.delete(users).where(eq(users.id, me.id));
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return reply.status(204).send();

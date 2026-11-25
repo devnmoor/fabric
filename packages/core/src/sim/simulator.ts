@@ -1,5 +1,12 @@
 import type { BoolExpr, NumExpr } from '../compiler/ast.js';
-import { LFSR_SEED, SEQ_TICKS, type FsmProgram, type FsmScript, type StateOf, type Write } from '../compiler/fsm.js';
+import {
+  LFSR_SEED,
+  SEQ_TICKS,
+  type FsmProgram,
+  type FsmScript,
+  type StateOf,
+  type Write,
+} from '../compiler/fsm.js';
 
 const u32 = (n: number) => n >>> 0;
 const maskBits = (n: number, bits: number) => (bits >= 32 ? n >>> 0 : (n >>> 0) & (2 ** bits - 1));
@@ -293,7 +300,10 @@ export class Simulator {
             n.state = this.bool(st.cond, cur, index) ? st.then : st.else;
             break;
           case 'repeatInit':
-            n.counters[st.counter] = maskBits(this.num(st.times, cur, index), script.counterBits[st.counter]!);
+            n.counters[st.counter] = maskBits(
+              this.num(st.times, cur, index),
+              script.counterBits[st.counter]!,
+            );
             n.state = st.next;
             break;
           case 'repeatHead': {
@@ -332,7 +342,13 @@ export class Simulator {
    * One tick of a multi-tick operation: tick 0 loads the operands, ticks 1–32 handle one
    * bit each (shift-and-add multiply, or restoring division), then the result is stored.
    */
-  private stepMath(st: StateOf<'seq'>, s: ScriptState, n: ScriptState, cur: Registers, index: number): void {
+  private stepMath(
+    st: StateOf<'seq'>,
+    s: ScriptState,
+    n: ScriptState,
+    cur: Registers,
+    index: number,
+  ): void {
     if (s.mcnt === 0) {
       const a = this.num(st.a, cur, index);
       const b = this.num(st.b, cur, index);
@@ -386,7 +402,9 @@ export class Simulator {
     const p = this.program;
 
     p.uses.buttons.forEach((used, i) => used && this.stepInput(cur.buttons[i]!, next.buttons[i]!));
-    p.uses.switches.forEach((used, i) => used && this.stepInput(cur.switches[i]!, next.switches[i]!));
+    p.uses.switches.forEach(
+      (used, i) => used && this.stepInput(cur.switches[i]!, next.switches[i]!),
+    );
 
     if (p.uses.random) {
       const l = cur.lfsr;
@@ -422,7 +440,11 @@ export class Simulator {
       tick: this.tickCount,
       leds: r.leds.map((l) => l === 1),
       display: { on: r.displayOn === 1, value: r.display },
-      variables: this.program.variables.map((v, i) => ({ name: v.name, value: r.vars[i] ?? 0, bits: v.bits })),
+      variables: this.program.variables.map((v, i) => ({
+        name: v.name,
+        value: r.vars[i] ?? 0,
+        bits: v.bits,
+      })),
       timerMs: r.timerMs,
       activeBlocks: this.program.scripts.map((script, i) => {
         const state = r.scripts[i]!.state;

@@ -63,14 +63,32 @@ function inputs(entries: Record<string, unknown>): BlockSpec['inputs'] {
 
 // ------------------------------------------------------------------ hats
 export const whenFlag = (): BlockSpec => ({ type: BLOCK.whenFlag, fields: { FLAG: '⚑' } });
-export const whenButton = (button: number): BlockSpec => ({ type: BLOCK.whenButton, fields: { BUTTON: String(button) } });
-export const whenReceive = (message: string): BlockSpec => ({ type: BLOCK.whenReceive, fields: { MESSAGE: message } });
+export const whenButton = (button: number): BlockSpec => ({
+  type: BLOCK.whenButton,
+  fields: { BUTTON: String(button) },
+});
+export const whenReceive = (message: string): BlockSpec => ({
+  type: BLOCK.whenReceive,
+  fields: { MESSAGE: message },
+});
 
 // ------------------------------------------------------------------ statements
-export const broadcast = (message: string): BlockSpec => ({ type: BLOCK.broadcast, fields: { MESSAGE: message } });
-export const wait = (seconds: NumArg): BlockSpec => ({ type: BLOCK.wait, inputs: inputs({ SECONDS: numInput(seconds, decShadow) }) });
-export const waitUntil = (cond: BlockSpec): BlockSpec => ({ type: BLOCK.waitUntil, inputs: inputs({ CONDITION: { block: cond } }) });
-export const forever = (...body: Body): BlockSpec => ({ type: BLOCK.forever, inputs: inputs({ DO: bodyInput(body) }) });
+export const broadcast = (message: string): BlockSpec => ({
+  type: BLOCK.broadcast,
+  fields: { MESSAGE: message },
+});
+export const wait = (seconds: NumArg): BlockSpec => ({
+  type: BLOCK.wait,
+  inputs: inputs({ SECONDS: numInput(seconds, decShadow) }),
+});
+export const waitUntil = (cond: BlockSpec): BlockSpec => ({
+  type: BLOCK.waitUntil,
+  inputs: inputs({ CONDITION: { block: cond } }),
+});
+export const forever = (...body: Body): BlockSpec => ({
+  type: BLOCK.forever,
+  inputs: inputs({ DO: bodyInput(body) }),
+});
 export const repeat = (times: NumArg, ...body: Body): BlockSpec => ({
   type: BLOCK.repeat,
   inputs: inputs({ TIMES: numInput(times), DO: bodyInput(body) }),
@@ -88,15 +106,27 @@ export const ifElse = (cond: BlockSpec, then: Body, otherwise: Body): BlockSpec 
   inputs: inputs({ CONDITION: { block: cond }, DO: bodyInput(then), ELSE: bodyInput(otherwise) }),
 });
 export const stop = (): BlockSpec => ({ type: BLOCK.stop });
-export const ledOn = (led: number): BlockSpec => ({ type: BLOCK.ledOnOff, fields: { LED: String(led), STATE: 'ON' } });
-export const ledOff = (led: number): BlockSpec => ({ type: BLOCK.ledOnOff, fields: { LED: String(led), STATE: 'OFF' } });
-export const toggleLed = (led: number): BlockSpec => ({ type: BLOCK.ledToggle, fields: { LED: String(led) } });
+export const ledOn = (led: number): BlockSpec => ({
+  type: BLOCK.ledOnOff,
+  fields: { LED: String(led), STATE: 'ON' },
+});
+export const ledOff = (led: number): BlockSpec => ({
+  type: BLOCK.ledOnOff,
+  fields: { LED: String(led), STATE: 'OFF' },
+});
+export const toggleLed = (led: number): BlockSpec => ({
+  type: BLOCK.ledToggle,
+  fields: { LED: String(led) },
+});
 export const setLed = (led: number, value: BlockSpec): BlockSpec => ({
   type: BLOCK.ledSet,
   fields: { LED: String(led) },
   inputs: inputs({ VALUE: { block: value } }),
 });
-export const showOnLeds = (value: NumArg): BlockSpec => ({ type: BLOCK.ledsShow, inputs: inputs({ VALUE: numInput(value) }) });
+export const showOnLeds = (value: NumArg): BlockSpec => ({
+  type: BLOCK.ledsShow,
+  inputs: inputs({ VALUE: numInput(value) }),
+});
 export const ledsOff = (): BlockSpec => ({ type: BLOCK.ledsOff });
 export const showOnDisplay = (value: NumArg): BlockSpec => ({
   type: BLOCK.displayShow,
@@ -116,10 +146,12 @@ export const changeVar = (varId: string, by: NumArg): BlockSpec => ({
 });
 
 // ------------------------------------------------------------------ reporters
-const binary = (type: string) => (a: NumArg, b: NumArg): BlockSpec => ({
-  type,
-  inputs: inputs({ A: numInput(a), B: numInput(b) }),
-});
+const binary =
+  (type: string) =>
+  (a: NumArg, b: NumArg): BlockSpec => ({
+    type,
+    inputs: inputs({ A: numInput(a), B: numInput(b) }),
+  });
 export const add = binary(BLOCK.add);
 export const subtract = binary(BLOCK.subtract);
 export const multiply = binary(BLOCK.multiply);
@@ -128,18 +160,39 @@ export const mod = binary(BLOCK.mod);
 export const lt = binary(BLOCK.lt);
 export const eq = binary(BLOCK.eq);
 export const gt = binary(BLOCK.gt);
-export const and = (a: BlockSpec, b: BlockSpec): BlockSpec => ({ type: BLOCK.and, inputs: inputs({ A: { block: a }, B: { block: b } }) });
-export const or = (a: BlockSpec, b: BlockSpec): BlockSpec => ({ type: BLOCK.or, inputs: inputs({ A: { block: a }, B: { block: b } }) });
-export const not = (a: BlockSpec): BlockSpec => ({ type: BLOCK.not, inputs: inputs({ A: { block: a } }) });
+export const and = (a: BlockSpec, b: BlockSpec): BlockSpec => ({
+  type: BLOCK.and,
+  inputs: inputs({ A: { block: a }, B: { block: b } }),
+});
+export const or = (a: BlockSpec, b: BlockSpec): BlockSpec => ({
+  type: BLOCK.or,
+  inputs: inputs({ A: { block: a }, B: { block: b } }),
+});
+export const not = (a: BlockSpec): BlockSpec => ({
+  type: BLOCK.not,
+  inputs: inputs({ A: { block: a } }),
+});
 export const random = (from: NumArg, to: NumArg): BlockSpec => ({
   type: BLOCK.random,
   inputs: inputs({ FROM: numInput(from), TO: numInput(to) }),
 });
-export const buttonPressed = (button: number): BlockSpec => ({ type: BLOCK.buttonPressed, fields: { BUTTON: String(button) } });
-export const switchOn = (sw: number): BlockSpec => ({ type: BLOCK.switchOn, fields: { SWITCH: String(sw) } });
-export const ledIsOn = (led: number): BlockSpec => ({ type: BLOCK.ledIsOn, fields: { LED: String(led) } });
+export const buttonPressed = (button: number): BlockSpec => ({
+  type: BLOCK.buttonPressed,
+  fields: { BUTTON: String(button) },
+});
+export const switchOn = (sw: number): BlockSpec => ({
+  type: BLOCK.switchOn,
+  fields: { SWITCH: String(sw) },
+});
+export const ledIsOn = (led: number): BlockSpec => ({
+  type: BLOCK.ledIsOn,
+  fields: { LED: String(led) },
+});
 export const timer = (): BlockSpec => ({ type: BLOCK.timer });
-export const variable = (varId: string): BlockSpec => ({ type: BLOCK.varGet, fields: { VAR: { id: varId } } });
+export const variable = (varId: string): BlockSpec => ({
+  type: BLOCK.varGet,
+  fields: { VAR: { id: varId } },
+});
 
 // ------------------------------------------------------------------ project
 

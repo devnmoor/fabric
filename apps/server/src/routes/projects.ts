@@ -3,7 +3,12 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createEmptyProject, MAX_PROJECT_BYTES, parseProject, type FabricProject } from '@fabric/core';
+import {
+  createEmptyProject,
+  MAX_PROJECT_BYTES,
+  parseProject,
+  type FabricProject,
+} from '@fabric/core';
 import { requireUser } from '../app.js';
 import type { Database } from '../db/index.js';
 import { projects, users, type Project } from '../db/schema.js';
@@ -108,7 +113,11 @@ export async function projectRoutes(app: FastifyInstance) {
       .orderBy(desc(projects.updatedAt))
       .limit(limit);
     return {
-      items: rows.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString(), createdAt: r.createdAt.toISOString() })),
+      items: rows.map((r) => ({
+        ...r,
+        updatedAt: r.updatedAt.toISOString(),
+        createdAt: r.createdAt.toISOString(),
+      })),
     };
   });
 
@@ -131,7 +140,8 @@ export async function projectRoutes(app: FastifyInstance) {
   app.get('/projects/:id', async (request) => {
     const { id } = parse(uuidParam, request.params);
     const project = await loadProject(db, id);
-    if (!(await canViewProject(db, request.user, project))) throw notFound('That project does not exist (or is private).');
+    if (!(await canViewProject(db, request.user, project)))
+      throw notFound('That project does not exist (or is private).');
     return { project: await projectDetails(db, id, request.user?.id ?? null) };
   });
 
@@ -140,7 +150,8 @@ export async function projectRoutes(app: FastifyInstance) {
     const { id } = parse(uuidParam, request.params);
     const body = parse(updateBody, request.body);
     const project = await loadProject(db, id);
-    if (project.ownerId !== me.id) throw forbidden('Only the owner can change this project. Remix it to make your own copy.');
+    if (project.ownerId !== me.id)
+      throw forbidden('Only the owner can change this project. Remix it to make your own copy.');
     const changes: Partial<typeof projects.$inferInsert> = { updatedAt: new Date() };
     if (body.title !== undefined) changes.title = body.title;
     if (body.description !== undefined) changes.description = body.description;
@@ -170,7 +181,8 @@ export async function projectRoutes(app: FastifyInstance) {
     const me = requireUser(request);
     const { id } = parse(uuidParam, request.params);
     const original = await loadProject(db, id);
-    if (!(await canViewProject(db, me, original))) throw notFound('That project does not exist (or is private).');
+    if (!(await canViewProject(db, me, original)))
+      throw notFound('That project does not exist (or is private).');
     const newId = randomUUID();
     await db.insert(projects).values({
       id: newId,

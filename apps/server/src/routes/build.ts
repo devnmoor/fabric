@@ -25,7 +25,12 @@ export async function buildRoutes(app: FastifyInstance) {
     },
     async (request, reply) => {
       requireUser(request);
-      if (!builds.enabled) throw new HttpError(503, 'builds_disabled', 'Hardware builds are turned off on this server.');
+      if (!builds.enabled)
+        throw new HttpError(
+          503,
+          'builds_disabled',
+          'Hardware builds are turned off on this server.',
+        );
       const input = parse(body, request.body);
       const project = validateProjectData(input.project);
       const hw = prepareHardware(project, input.board ?? project.board);
@@ -54,7 +59,13 @@ export async function buildRoutes(app: FastifyInstance) {
         throw error;
       }
       if (!result.ok) {
-        return { ok: false, board: board.id, error: result.error, log: result.log, diagnostics: hw.diagnostics };
+        return {
+          ok: false,
+          board: board.id,
+          error: result.error,
+          log: result.log,
+          diagnostics: hw.diagnostics,
+        };
       }
       return {
         ok: true,
@@ -69,7 +80,10 @@ export async function buildRoutes(app: FastifyInstance) {
         warnings: result.warnings,
         durationMs: result.durationMs,
         diagnostics: hw.diagnostics,
-        flashCommands: board.flashCommands.map((c) => ({ ...c, command: c.command.replace('{file}', result.filename) })),
+        flashCommands: board.flashCommands.map((c) => ({
+          ...c,
+          command: c.command.replace('{file}', result.filename),
+        })),
       };
     },
   );

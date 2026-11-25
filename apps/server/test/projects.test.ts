@@ -18,7 +18,12 @@ describe('projects', () => {
     const created = await c.post('/api/projects', { title: 'Blinky', data: blink() });
     expect(created.statusCode).toBe(201);
     const project = created.json().project;
-    expect(project).toMatchObject({ title: 'Blinky', board: 'icebreaker', isPublic: false, canEdit: true });
+    expect(project).toMatchObject({
+      title: 'Blinky',
+      board: 'icebreaker',
+      isPublic: false,
+      canEdit: true,
+    });
 
     const list = (await c.get('/api/projects')).json().items;
     expect(list.map((p: { title: string }) => p.title)).toEqual(['Blinky']);
@@ -47,7 +52,10 @@ describe('projects', () => {
     const c = new Client(t.app);
     await c.signup('hacker');
     expect((await c.post('/api/projects', { data: { hello: 'world' } })).statusCode).toBe(400);
-    const huge = { ...blink(), workspace: { ...blink().workspace, padding: 'x'.repeat(MAX_PROJECT_BYTES) } };
+    const huge = {
+      ...blink(),
+      workspace: { ...blink().workspace, padding: 'x'.repeat(MAX_PROJECT_BYTES) },
+    };
     const res = await c.post('/api/projects', { data: huge });
     expect([413, 400]).toContain(res.statusCode);
   });
@@ -55,12 +63,15 @@ describe('projects', () => {
   it('keeps private projects private and lets only the owner edit', async () => {
     const owner = new Client(t.app);
     await owner.signup('owner');
-    const p = (await owner.post('/api/projects', { title: 'Secret', data: blink() })).json().project;
+    const p = (await owner.post('/api/projects', { title: 'Secret', data: blink() })).json()
+      .project;
     const other = new Client(t.app);
     await other.signup('snoop');
     expect((await other.get(`/api/projects/${p.id}`)).statusCode).toBe(404);
     expect((await new Client(t.app).get(`/api/projects/${p.id}`)).statusCode).toBe(404);
-    expect((await other.patch(`/api/projects/${p.id}`, { title: 'Mine now' })).statusCode).toBe(403);
+    expect((await other.patch(`/api/projects/${p.id}`, { title: 'Mine now' })).statusCode).toBe(
+      403,
+    );
     expect((await other.delete(`/api/projects/${p.id}`)).statusCode).toBe(403);
     expect((await other.post(`/api/projects/${p.id}/remix`)).statusCode).toBe(404);
   });
@@ -68,8 +79,12 @@ describe('projects', () => {
   it('shares projects to the gallery and lets others remix them', async () => {
     const owner = new Client(t.app);
     await owner.signup('sharer');
-    const p = (await owner.post('/api/projects', { title: 'Traffic light', data: blink() })).json().project;
-    await owner.patch(`/api/projects/${p.id}`, { isPublic: true, description: 'Red, yellow, green' });
+    const p = (await owner.post('/api/projects', { title: 'Traffic light', data: blink() })).json()
+      .project;
+    await owner.patch(`/api/projects/${p.id}`, {
+      isPublic: true,
+      description: 'Red, yellow, green',
+    });
 
     const anon = new Client(t.app);
     const view = await anon.get(`/api/projects/${p.id}`);
@@ -78,7 +93,11 @@ describe('projects', () => {
 
     const gallery = (await anon.get('/api/gallery')).json();
     expect(gallery.items).toHaveLength(1);
-    expect(gallery.items[0]).toMatchObject({ title: 'Traffic light', author: { username: 'sharer' }, remixCount: 0 });
+    expect(gallery.items[0]).toMatchObject({
+      title: 'Traffic light',
+      author: { username: 'sharer' },
+      remixCount: 0,
+    });
 
     const fan = new Client(t.app);
     await fan.signup('fan');
@@ -100,16 +119,20 @@ describe('projects', () => {
     const c = new Client(t.app);
     await c.signup('prolific');
     for (let i = 0; i < 5; i++) {
-      const p = (await c.post('/api/projects', { title: `Counter ${i}`, data: blink() })).json().project;
+      const p = (await c.post('/api/projects', { title: `Counter ${i}`, data: blink() })).json()
+        .project;
       await c.patch(`/api/projects/${p.id}`, { isPublic: true });
     }
-    const odd = (await c.post('/api/projects', { title: '100% fun_stuff', data: blink() })).json().project;
+    const odd = (await c.post('/api/projects', { title: '100% fun_stuff', data: blink() })).json()
+      .project;
     await c.patch(`/api/projects/${odd.id}`, { isPublic: true });
 
     const first = (await c.get('/api/gallery?limit=4')).json();
     expect(first.items).toHaveLength(4);
     expect(first.nextCursor).toBeTruthy();
-    const second = (await c.get(`/api/gallery?limit=4&cursor=${encodeURIComponent(first.nextCursor)}`)).json();
+    const second = (
+      await c.get(`/api/gallery?limit=4&cursor=${encodeURIComponent(first.nextCursor)}`)
+    ).json();
     expect(second.items).toHaveLength(2);
     expect(second.nextCursor).toBeNull();
     const ids = new Set([...first.items, ...second.items].map((p: { id: string }) => p.id));

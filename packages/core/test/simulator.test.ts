@@ -32,7 +32,11 @@ function simulate(project: FabricProject): Simulator {
 
 describe('Simulator', () => {
   it('blinks with the right timing (1 tick = 1 ms)', () => {
-    const sim = simulate(new ProjectBuilder().script(whenFlag(), forever(ledOn(0), wait(0.5), ledOff(0), wait(0.5))).build());
+    const sim = simulate(
+      new ProjectBuilder()
+        .script(whenFlag(), forever(ledOn(0), wait(0.5), ledOff(0), wait(0.5)))
+        .build(),
+    );
     const samples: number[] = [];
     for (let i = 0; i < 3000; i++) {
       sim.tick();
@@ -105,7 +109,13 @@ describe('Simulator', () => {
     const p = new ProjectBuilder();
     const a = p.variable('a', 16);
     const b = p.variable('b', 16);
-    p.script(whenFlag(), repeat(7, changeVar(a, 1)), setVar(b, 3), repeat(variable(b), changeVar(b, 10)), repeat(0, changeVar(a, 100)));
+    p.script(
+      whenFlag(),
+      repeat(7, changeVar(a, 1)),
+      setVar(b, 3),
+      repeat(variable(b), changeVar(b, 10)),
+      repeat(0, changeVar(a, 100)),
+    );
     const sim = simulate(p.build());
     sim.run(200);
     expect(sim.variable('a')).toBe(7);

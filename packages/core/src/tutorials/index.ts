@@ -101,7 +101,8 @@ export const TUTORIALS: Tutorial[] = [
     id: 'blink',
     title: 'Blink an LED',
     summary: 'Make LED 0 blink once a second. The "hello world" of hardware.',
-    concept: 'Your script becomes a state machine: each block is one state, and "wait" counts clock ticks.',
+    concept:
+      'Your script becomes a state machine: each block is one state, and "wait" counts clock ticks.',
     steps: [
       {
         title: 'Start a script',
@@ -119,13 +120,17 @@ export const TUTORIALS: Tutorial[] = [
     ],
     starter: starterWithFlag,
     solution: () =>
-      new ProjectBuilder().script(whenFlag(), forever(ledOn(0), wait(0.5), ledOff(0), wait(0.5))).build(),
+      new ProjectBuilder()
+        .script(whenFlag(), forever(ledOn(0), wait(0.5), ledOff(0), wait(0.5)))
+        .build(),
     check: (h) => {
       const led0 = h.sample(4000, (x) => x.led(0));
       const changes = countChanges(led0);
       if (!led0.includes(true)) return fail('LED 0 never turned on. Did you add "turn LED 0 on"?');
-      if (changes < 4) return fail('LED 0 turned on but did not keep blinking. Is everything inside "forever"?');
-      if (changes > 40) return fail('LED 0 is blinking too fast to see. Add a wait after each LED block.');
+      if (changes < 4)
+        return fail('LED 0 turned on but did not keep blinking. Is everything inside "forever"?');
+      if (changes > 40)
+        return fail('LED 0 is blinking too fast to see. Add a wait after each LED block.');
       return pass('LED 0 is blinking. You just built your first piece of hardware!');
     },
   },
@@ -146,7 +151,8 @@ export const TUTORIALS: Tutorial[] = [
       },
     ],
     starter: starterWithFlag,
-    solution: () => new ProjectBuilder().script(whenFlag(), forever(setLed(0, buttonPressed(0)))).build(),
+    solution: () =>
+      new ProjectBuilder().script(whenFlag(), forever(setLed(0, buttonPressed(0)))).build(),
     check: (h) => {
       h.ms(100);
       if (h.led(0)) return fail('LED 0 is on before the button is pressed.');
@@ -156,7 +162,9 @@ export const TUTORIALS: Tutorial[] = [
       if (h.led(0)) return fail('LED 0 stayed on after button 0 was released.');
       h.press(0).ms(100);
       if (!h.led(0)) return fail('LED 0 only worked once. Is your block inside "forever"?');
-      return pass('LED 0 follows button 0. That is a real input path: pin → synchronizer → debouncer → your logic.');
+      return pass(
+        'LED 0 follows button 0. That is a real input path: pin → synchronizer → debouncer → your logic.',
+      );
     },
   },
   {
@@ -183,7 +191,11 @@ export const TUTORIALS: Tutorial[] = [
     solution: () => {
       const p = new ProjectBuilder();
       const count = p.variable('count', 8);
-      p.script(whenFlag(), setVar(count, 0), forever(showOnLeds(variable(count)), wait(0.25), changeVar(count, 1)));
+      p.script(
+        whenFlag(),
+        setVar(count, 0),
+        forever(showOnLeds(variable(count)), wait(0.25), changeVar(count, 1)),
+      );
       return p.build();
     },
     check: (h) => {
@@ -192,19 +204,26 @@ export const TUTORIALS: Tutorial[] = [
       for (let i = 1; i < values.length; i++) {
         if (values[i] === ((values[i - 1]! + 1) & 0xff)) steps++;
       }
-      if (new Set(values).size < 2) return fail('The LEDs are not changing. Is "show count on LEDs" inside the loop?');
+      if (new Set(values).size < 2)
+        return fail('The LEDs are not changing. Is "show count on LEDs" inside the loop?');
       if (steps < 4) return fail('The LEDs change, but not by counting up one at a time.');
-      return pass('Counting in binary! Your variable is an 8-bit register and "change by 1" is an adder.');
+      return pass(
+        'Counting in binary! Your variable is an 8-bit register and "change by 1" is an adder.',
+      );
     },
   },
   {
     id: 'traffic-light',
     title: 'Traffic light',
     summary: 'Cycle LED 0 (green), LED 1 (yellow) and LED 2 (red) like a traffic light.',
-    concept: 'Sequences: one script steps through states in order, just like a hand-written state machine.',
+    concept:
+      'Sequences: one script steps through states in order, just like a hand-written state machine.',
     steps: [
       { title: 'Loop forever', text: 'Under **when ⚑ clicked**, add **forever**.' },
-      { title: 'Green', text: 'Inside it: **turn LED 0 on**, **wait 2 seconds**, **turn LED 0 off**.' },
+      {
+        title: 'Green',
+        text: 'Inside it: **turn LED 0 on**, **wait 2 seconds**, **turn LED 0 off**.',
+      },
       { title: 'Yellow', text: 'Then **turn LED 1 on**, **wait 1 seconds**, **turn LED 1 off**.' },
       { title: 'Red', text: 'Then **turn LED 2 on**, **wait 2 seconds**, **turn LED 2 off**.' },
       { title: 'Run it', text: 'Click the green flag. Only one light should be on at a time.' },
@@ -215,13 +234,25 @@ export const TUTORIALS: Tutorial[] = [
         .script(
           whenFlag(),
           ledsOff(),
-          forever(ledOn(0), wait(2), ledOff(0), ledOn(1), wait(1), ledOff(1), ledOn(2), wait(2), ledOff(2)),
+          forever(
+            ledOn(0),
+            wait(2),
+            ledOff(0),
+            ledOn(1),
+            wait(1),
+            ledOff(1),
+            ledOn(2),
+            wait(2),
+            ledOff(2),
+          ),
         )
         .build(),
     check: (h) => {
       const lights = h.sample(12000, (x) => x.leds & 0b111);
       if (lights.some((v) => v !== 0 && (v & (v - 1)) !== 0)) {
-        return fail('Two lights were on at the same time. Turn each LED off before the next one comes on.');
+        return fail(
+          'Two lights were on at the same time. Turn each LED off before the next one comes on.',
+        );
       }
       const order: number[] = [];
       for (const v of lights) {
@@ -230,15 +261,20 @@ export const TUTORIALS: Tutorial[] = [
         if (order[order.length - 1] !== led) order.push(led);
       }
       const seq = order.join('');
-      if (!seq.includes('0120')) return fail('The lights should go green (LED 0) → yellow (LED 1) → red (LED 2) and repeat.');
+      if (!seq.includes('0120'))
+        return fail(
+          'The lights should go green (LED 0) → yellow (LED 1) → red (LED 2) and repeat.',
+        );
       return pass('Your traffic light works. Each colour is a state, and the waits are counters.');
     },
   },
   {
     id: 'reaction',
     title: 'Reaction-time game',
-    summary: 'LED 0 lights up after a random delay. Press button 0 as fast as you can; the display shows your time.',
-    concept: 'Random numbers come from a shift register, and the timer counts milliseconds in hardware.',
+    summary:
+      'LED 0 lights up after a random delay. Press button 0 as fast as you can; the display shows your time.',
+    concept:
+      'Random numbers come from a shift register, and the timer counts milliseconds in hardware.',
     steps: [
       {
         title: 'Wait a random time',
@@ -279,16 +315,22 @@ export const TUTORIALS: Tutorial[] = [
         h.ms(10);
         waited += 10;
       }
-      if (!h.led(0)) return fail('LED 0 never turned on. Check the random delay and "turn LED 0 on".');
-      if (waited < 500) return fail('LED 0 came on almost right away. Is the random wait before "turn LED 0 on"?');
+      if (!h.led(0))
+        return fail('LED 0 never turned on. Check the random delay and "turn LED 0 on".');
+      if (waited < 500)
+        return fail('LED 0 came on almost right away. Is the random wait before "turn LED 0 on"?');
       h.ms(300).press(0).ms(100);
       if (!h.sim.displayOn) return fail('Nothing appeared on the display after pressing button 0.');
       const shown = h.sim.displayValue;
       if (shown < 250 || shown > 450) {
-        return fail(`The display shows ${shown}, but the press came about 300 ms after the light. Reset the timer right when LED 0 turns on.`);
+        return fail(
+          `The display shows ${shown}, but the press came about 300 ms after the light. Reset the timer right when LED 0 turns on.`,
+        );
       }
       h.release(0);
-      return pass(`Measured ${shown} ms in hardware. Real chips time this to a fraction of a microsecond.`);
+      return pass(
+        `Measured ${shown} ms in hardware. Real chips time this to a fraction of a microsecond.`,
+      );
     },
   },
 ];

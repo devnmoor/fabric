@@ -98,9 +98,13 @@ describe.skipIf(!hasIverilog())('generated Verilog matches the simulator', () =>
       try {
         writeFileSync(join(dir, 'core.v'), emitVerilog(program).code);
         writeFileSync(join(dir, 'tb.v'), testbench(program, sample));
-        execFileSync('iverilog', ['-g2005', '-Wall', '-o', join(dir, 'sim.vvp'), join(dir, 'core.v'), join(dir, 'tb.v')], {
-          stdio: 'pipe',
-        });
+        execFileSync(
+          'iverilog',
+          ['-g2005', '-Wall', '-o', join(dir, 'sim.vvp'), join(dir, 'core.v'), join(dir, 'tb.v')],
+          {
+            stdio: 'pipe',
+          },
+        );
         const out = execFileSync('vvp', ['-n', join(dir, 'sim.vvp')], { encoding: 'utf8' });
         const hw = out
           .split('\n')
