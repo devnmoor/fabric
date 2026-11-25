@@ -54,7 +54,11 @@ export interface BuildFailure {
 export type BuildResult = BuildSuccess | BuildFailure;
 
 type Tree = { [name: string]: Tree | string | Uint8Array };
-type Command = (args?: string[], files?: Tree, options?: Record<string, unknown>) => Promise<Tree> | Tree | undefined;
+type Command = (
+  args?: string[],
+  files?: Tree,
+  options?: Record<string, unknown>,
+) => Promise<Tree> | Tree | undefined;
 
 const LOGIC_RESOURCE: Record<FpgaFamily, string> = { ice40: 'ICESTORM_LC', gowin: 'LUT4' };
 
@@ -83,7 +87,13 @@ function asBytes(value: Tree[string] | undefined): Uint8Array | null {
 }
 
 /** Runs one tool, collecting its console output. */
-async function run(tool: string, command: Command, args: string[], files: Tree, log: string[]): Promise<Tree> {
+async function run(
+  tool: string,
+  command: Command,
+  args: string[],
+  files: Tree,
+  log: string[],
+): Promise<Tree> {
   const chunks: string[] = [];
   const sink = (bytes: Uint8Array | null) => {
     if (bytes) chunks.push(decoder.decode(bytes));
@@ -129,7 +139,13 @@ export async function buildBitstream(input: BuildInput): Promise<BuildResult> {
     const yosysOut = await run(
       'yosys',
       runYosys as Command,
-      ['-q', '-l', 'yosys.log', '-p', `read_verilog ${verilogFiles.join(' ')}; ${synth} -top top -json design.json`],
+      [
+        '-q',
+        '-l',
+        'yosys.log',
+        '-p',
+        `read_verilog ${verilogFiles.join(' ')}; ${synth} -top top -json design.json`,
+      ],
       { ...input.verilog },
       log,
     );
@@ -148,13 +164,20 @@ export async function buildBitstream(input: BuildInput): Promise<BuildResult> {
         runNextpnrIce40 as Command,
         [
           ...input.nextpnrArgs,
-          '--json', 'design.json',
-          '--pcf', input.constraints.filename,
-          '--asc', 'design.asc',
-          '--report', 'report.json',
-          '--freq', freqMhz,
+          '--json',
+          'design.json',
+          '--pcf',
+          input.constraints.filename,
+          '--asc',
+          'design.asc',
+          '--report',
+          'report.json',
+          '--freq',
+          freqMhz,
           '--timing-allow-fail',
-          '-q', '-l', 'nextpnr.log',
+          '-q',
+          '-l',
+          'nextpnr.log',
         ],
         { 'design.json': netlist, [input.constraints.filename]: input.constraints.text },
         log,
@@ -163,7 +186,13 @@ export async function buildBitstream(input: BuildInput): Promise<BuildResult> {
       reportText = asText(pnr['report.json']);
       const asc = pnr['design.asc'];
       if (!asc) throw new ToolError('nextpnr', 'nextpnr did not write a placed design');
-      const packed = await run('icepack', runIcepack as Command, ['design.asc', input.bitstreamName], { 'design.asc': asc }, log);
+      const packed = await run(
+        'icepack',
+        runIcepack as Command,
+        ['design.asc', input.bitstreamName],
+        { 'design.asc': asc },
+        log,
+      );
       bitstream = asBytes(packed[input.bitstreamName]);
     } else {
       const { commands } = await import('@yowasp/nextpnr-himbaechel-gowin');
@@ -172,13 +201,20 @@ export async function buildBitstream(input: BuildInput): Promise<BuildResult> {
         commands['nextpnr-himbaechel-gowin'] as Command,
         [
           ...input.nextpnrArgs,
-          '--vopt', `cst=${input.constraints.filename}`,
-          '--json', 'design.json',
-          '--write', 'pnr.json',
-          '--report', 'report.json',
-          '--freq', freqMhz,
+          '--vopt',
+          `cst=${input.constraints.filename}`,
+          '--json',
+          'design.json',
+          '--write',
+          'pnr.json',
+          '--report',
+          'report.json',
+          '--freq',
+          freqMhz,
           '--timing-allow-fail',
-          '-q', '-l', 'nextpnr.log',
+          '-q',
+          '-l',
+          'nextpnr.log',
         ],
         { 'design.json': netlist, [input.constraints.filename]: input.constraints.text },
         log,
@@ -198,14 +234,19 @@ export async function buildBitstream(input: BuildInput): Promise<BuildResult> {
       bitstream = asBytes(packed[input.bitstreamName]);
     }
 
-    if (!bitstream || bitstream.length === 0) throw new ToolError('pack', 'the bitstream packer wrote an empty file');
+    if (!bitstream || bitstream.length === 0)
+      throw new ToolError('pack', 'the bitstream packer wrote an empty file');
 
     const report = JSON.parse(reportText || '{}') as NextpnrReport;
     const utilization: Utilization[] = Object.entries(report.utilization ?? {})
       .map(([name, u]) => ({ name, used: u.used, available: u.available }))
       .filter((u) => u.available > 0);
     const logicName = LOGIC_RESOURCE[input.family];
-    const logic = utilization.find((u) => u.name === logicName) ?? { name: logicName, used: 0, available: 0 };
+    const logic = utilization.find((u) => u.name === logicName) ?? {
+      name: logicName,
+      used: 0,
+      available: 0,
+    };
     const clocks = Object.values(report.fmax ?? {});
     const fmaxMhz = clocks.length > 0 ? Math.min(...clocks.map((c) => c.achieved)) : null;
     const timingMet = clocks.every((c) => c.achieved >= c.constraint);

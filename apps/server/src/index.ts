@@ -6,20 +6,34 @@ import { deleteExpiredSessions } from './auth/sessions.js';
 import { CachedBuildService, DisabledBuildService } from './services/builds.js';
 
 const config = loadConfig();
-const database = await openDatabase({ url: config.DATABASE_URL, ssl: config.DATABASE_SSL, dataDir: config.DATA_DIR });
+const database = await openDatabase({
+  url: config.DATABASE_URL,
+  ssl: config.DATABASE_SSL,
+  dataDir: config.DATA_DIR,
+});
 if (config.MIGRATE_ON_START) await database.migrate();
 
 const builds = config.BUILDS_ENABLED
   ? new CachedBuildService(
-      new BuildPool({ size: config.BUILD_CONCURRENCY, timeoutMs: config.BUILD_TIMEOUT_MS, maxQueue: config.BUILD_QUEUE }),
+      new BuildPool({
+        size: config.BUILD_CONCURRENCY,
+        timeoutMs: config.BUILD_TIMEOUT_MS,
+        maxQueue: config.BUILD_QUEUE,
+        idleTimeoutMs: config.BUILD_IDLE_TIMEOUT_MS,
+      }),
     )
   : new DisabledBuildService();
 
 const app = await buildApp({ config, database, builds });
 
-const cleanup = setInterval(() => {
-  deleteExpiredSessions(database.db).catch((error) => app.log.error(error, 'session cleanup failed'));
-}, 60 * 60 * 1000);
+const cleanup = setInterval(
+  () => {
+    deleteExpiredSessions(database.db).catch((error) =>
+      app.log.error(error, 'session cleanup failed'),
+    );
+  },
+  60 * 60 * 1000,
+);
 cleanup.unref();
 
 let shuttingDown = false;

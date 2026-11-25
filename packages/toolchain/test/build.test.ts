@@ -47,11 +47,14 @@ describe('buildBitstream', () => {
     }
   });
 
-  it.skipIf(!process.env.FABRIC_TEST_GOWIN)('builds a bitstream for the Tang Nano 9K (needs internet)', async () => {
-    const result = await buildBitstream(inputFor('tangnano9k'));
-    if (!result.ok) throw new Error(`${result.error}\n${result.log}`);
-    expect(result.filename).toBe('fabric.fs');
-  });
+  it.skipIf(!process.env.FABRIC_TEST_GOWIN)(
+    'builds a bitstream for the Tang Nano 9K (needs internet)',
+    async () => {
+      const result = await buildBitstream(inputFor('tangnano9k'));
+      if (!result.ok) throw new Error(`${result.error}\n${result.log}`);
+      expect(result.filename).toBe('fabric.fs');
+    },
+  );
 });
 
 describe('BuildPool', () => {
@@ -59,9 +62,12 @@ describe('BuildPool', () => {
   afterAll(() => pool.close());
 
   it('runs builds on a worker thread and queues extra builds', async () => {
-    const [a, b] = await Promise.all([pool.submit(inputFor('icebreaker', 'blink')), pool.submit(inputFor('icestick', 'blink'))]);
+    const [a, b] = await Promise.all([
+      pool.submit(inputFor('icebreaker', 'blink')),
+      pool.submit(inputFor('icestick', 'blink')),
+    ]);
     expect(a.ok && b.ok).toBe(true);
-    expect(pool.stats).toEqual({ running: 0, queued: 0, size: 1 });
+    expect(pool.stats).toEqual({ running: 0, queued: 0, size: 1, workers: 1 });
   });
 
   it('refuses builds when the queue is full', async () => {
@@ -77,12 +83,23 @@ describe('BuildPool', () => {
     if (!result.ok) expect(result.error).toMatch(/took longer/);
     await slow.close();
   });
+
+  it('stops idle workers to free their memory, then starts a new one', async () => {
+    const idle = new BuildPool({ size: 1, idleTimeoutMs: 200 });
+    expect((await idle.submit(inputFor('icestick', 'blink'))).ok).toBe(true);
+    expect(idle.stats.workers).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(idle.stats.workers).toBe(0);
+    expect((await idle.submit(inputFor('icestick', 'blink'))).ok).toBe(true);
+    await idle.close();
+  });
 });
 
 describe('tooBigMessage', async () => {
   const { tooBigMessage } = await import('../src/build.js');
   it('explains designs that do not fit', () => {
-    const log = 'Info: Device utilisation:\nInfo: \t         ICESTORM_LC:    1339/   1280   104%\nERROR: Failed to expand region';
+    const log =
+      'Info: Device utilisation:\nInfo: \t         ICESTORM_LC:    1339/   1280   104%\nERROR: Failed to expand region';
     expect(tooBigMessage(log)).toContain('needs 1,339 logic cells but the chip has 1,280');
     expect(tooBigMessage('Info: \t ICESTORM_LC:    20/   1280   1%')).toBeNull();
   });

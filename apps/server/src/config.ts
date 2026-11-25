@@ -29,6 +29,8 @@ const envSchema = z.object({
   BUILD_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(1),
   BUILD_TIMEOUT_MS: z.coerce.number().int().min(1000).default(180_000),
   BUILD_QUEUE: z.coerce.number().int().min(0).default(20),
+  /** Stop an idle build worker after this long to free its memory (0 = never). */
+  BUILD_IDLE_TIMEOUT_MS: z.coerce.number().int().min(0).default(60_000),
   BUILDS_PER_MINUTE: z.coerce.number().int().min(1).default(6),
   SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });
@@ -44,7 +46,9 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
-    const problems = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
+    const problems = parsed.error.issues
+      .map((i) => `  ${i.path.join('.')}: ${i.message}`)
+      .join('\n');
     throw new Error(`Invalid environment variables:\n${problems}`);
   }
   const c = parsed.data;
