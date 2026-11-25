@@ -3,7 +3,7 @@
 Working notes so the next work session can pick up exactly where the last one stopped. Update
 this file after every significant change.
 
-_Last updated: 2026-11-25 16:40 ET_
+_Last updated: 2026-11-25 16:46 ET_
 
 ## The user and what they asked for
 
@@ -114,6 +114,57 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   the server when reading). `MAX_PROJECT_BYTES` is now 1 MB.
 - Not yet manually clicked through in a browser: the conflict dialog and the class
   account-creation UI (server side is tested). e2e still passes.
+
+### RESUME HERE (M2/M3 in progress, nothing below is wired up yet)
+
+Committed but **unused and untested** (not exported from `packages/core/src/index.ts` yet):
+
+- `packages/core/src/hdl/netlist.ts`: Yosys JSON types and helpers (`paramInt`, `parseSrc`,
+  `enumLabels`, `isUserName`).
+- `packages/core/src/hdl/board-ports.ts`: board port contract (`BOARD_PORTS`, `checkTopPorts`,
+  `findModules`, `stripComments`, `declaresClockParam`, `CLOCK_PARAM = 'CLK_HZ'`,
+  `SIM_CLOCK_HZ = 1000`).
+- `Diagnostic` gained optional `file` and `line` (`compiler/diagnostics.ts`).
+
+Verified Yosys facts (probe with `@yowasp/yosys` `runYosys`):
+
+- Script that works: `read_verilog -sv main.sv; hierarchy -top main -chparam CLK_HZ 1000; proc;
+flatten; opt; memory -nomap; opt_clean; write_json sim.json`. Cells seen: `$dffe $sdff $ne
+$reduce_and $add $eq $mux $pmux $logic_not $mem_v2`. Use `read_verilog -sv` only for `.sv`.
+- SystemVerilog enums survive: netnames get attributes `enum_value_00: "\IDLE"` etc.
+  (`enumLabels()` reads them). Module has `parameter_default_values`.
+- Yosys `fsm_detect` is unreliable (rejected a normal enum FSM as "self-resetting"), so **do not
+  use it**. Planned instead: extract FSMs ourselves from the sim netlist by 3-valued evaluation:
+  fix the state register to each value, set other inputs to X, walk the next-state mux tree,
+  branch on X selects and label branches with the select net's description.
+- Untested: whether `-chparam CLK_HZ` errors when the module has no such parameter (use
+  `declaresClockParam` to decide whether to pass it).
+
+Next steps, in order:
+
+1. Write `packages/core/src/hdl/sim.ts` (`NetlistSimulator`): bits in a `Uint8Array` with values
+   0/1/2(X); bit ids from Yosys map directly ('0'→0, '1'→1, 'x'/'z'→extra X slot); comb cells
+   topologically sorted (error on loops), evaluated every tick; BigInt for arithmetic, per-bit
+   3-valued logic for bitwise/mux/eq. Cells: unary/reduce/logic, bitwise, `$bwmux`, compares,
+   add/sub/mul/div/mod/divfloor/modfloor/pow, shl/shr/sshl/sshr/shift/shiftx, mux/pmux/bmux/
+   demux, concat/slice, lut; FFs `$dff $dffe $sdff $sdffe $sdffce $adff $adffe $dffsr $aldff`;
+   `$mem_v2` (sync write, async or sync read). Errors with `src` for latches (`$dlatch`: explain
+   "give it a default value"), negedge clocks, clocks other than top `clk`. Ignore `$print`,
+   `$check`, `$scopeinfo`. Init FFs from netname `init` attribute, else 0 (matches iCE40).
+   Tick = settle, compute all next states, apply, settle. API: `setInput`, `tick`, `get`,
+   `signals`, `snapshot`/`restore`.
+2. `packages/core/src/hdl/fsm-extract.ts` (above) and export everything from core index.
+3. Toolchain `analyzeHdl({files, top, params})` running the Yosys script above in the existing
+   worker pool (add a job type to `worker.ts`/`pool.ts`), parse errors
+   (`file:line: ERROR: ...`). Tests in `packages/toolchain/test` cross-checking the simulator with
+   iverilog on sample SV designs.
+4. Server `POST /api/hdl/analyze` (rate limited, cached); HDL builds in `POST /api/build`
+   (rename board wrapper module `top` → `fabric_board`, file `fabric_board.v`, update
+   `build.ts -top`, `boards/index.ts`, tests, `VerilogPanel`); wrapper connects only the ports
+   the HDL top declares and sets `CLK_HZ` to the board clock.
+5. Web: code editor (CodeMirror 6 + `@codemirror/legacy-modes` verilog) for project files,
+   import/export `.v`/`.sv`, top picker, run HDL on the virtual board, `.sv` export of generated
+   code. Then M4–M8 as planned above.
 
 ## Round 1 bug fix: login/sign-up in development (2026-11-25, done)
 

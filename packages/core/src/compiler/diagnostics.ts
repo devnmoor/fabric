@@ -8,6 +8,9 @@ export interface Diagnostic {
   message: string;
   /** Block the problem is about, if any (used to select/highlight it in the editor). */
   blockId?: string;
+  /** HDL file and line the problem is about, if any. */
+  file?: string;
+  line?: number;
 }
 
 export class DiagnosticBag {
