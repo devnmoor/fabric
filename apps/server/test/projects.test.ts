@@ -45,7 +45,7 @@ describe('projects', () => {
     await c.signup('newbie');
     const p = (await c.post('/api/projects', {})).json().project;
     expect(p.title).toBe('Untitled project');
-    expect(p.data.version).toBe(1);
+    expect(p.data.version).toBe(2);
   });
 
   it('rejects data that is not a Fabric project, or too big', async () => {

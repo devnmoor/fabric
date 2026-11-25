@@ -82,7 +82,7 @@ Interpret incomplete wording in the most useful, technically sound way and recor
 
 ### Plan (milestones; tick when committed)
 
-- [ ] M1 Accounts/saving completion (revisions + 409, Save/Ctrl+S, unsaved warning, draft
+- [x] M1 Accounts/saving completion (revisions + 409, Save/Ctrl+S, unsaved warning, draft
       kept on sign-up, duplicate, teacher password reset, admin reset script)
 - [ ] M2 Project format v2 (HDL files, top selection, designs, layouts; v1 migrates) + code
       editor + import/export `.v`/`.sv`
@@ -96,6 +96,24 @@ Interpret incomplete wording in the most useful, technically sound way and recor
 ### Progress log (newest last)
 
 - 16:40 Plan written. Starting M1.
+- M1 done. Server: `projects.revision` + `users.managed_by_id` (migration
+  `apps/server/drizzle/0001_accounts_and_revisions.sql`); `PATCH /api/projects/:id` takes
+  `baseRevision` and answers 409 with `error.details.project`; `POST /api/projects/:id/duplicate`;
+  `POST /api/classes/:id/students` (teacher bulk-creates accounts, returns passwords once);
+  `POST /api/classes/:id/members/:userId/password` (only for accounts that teacher created);
+  `apps/server/src/admin-cli.ts` (`npm run admin -w @fabric/server -- reset-password <user>`,
+  `set-role`, `list-users`; prod: `node apps/server/dist/admin-cli.js ...`). Tests:
+  `apps/server/test/accounts.test.ts`. Web: `EditorPage.tsx` saves are serialized (no overlapping
+  PATCHes), send `baseRevision`, conflict dialog (keep mine = save with `force`, or load theirs),
+  Ctrl/Cmd+S, signed-out draft is saved to the account on sign-in, File → Duplicate;
+  `ClassPages.tsx` "Create student accounts" + "Reset password". `dialogs.confirm` gained
+  `cancelLabel`.
+- Project format v2 is ALREADY in place (done early, part of M2): `packages/core/src/project.ts`
+  defines `version: 2` with `lists`, `top`, `files`, `fsms`, `datapaths`, `layouts`;
+  `parseProject` accepts v1 or v2 and returns v2; `migrateProject` upgrades stored data (used by
+  the server when reading). `MAX_PROJECT_BYTES` is now 1 MB.
+- Not yet manually clicked through in a browser: the conflict dialog and the class
+  account-creation UI (server side is tested). e2e still passes.
 
 ## Round 1 bug fix: login/sign-up in development (2026-11-25, done)
 

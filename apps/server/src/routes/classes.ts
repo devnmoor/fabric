@@ -13,6 +13,9 @@ import {
   type ClassRow,
   type User,
 } from '../db/schema.js';
+import { hashPassword } from '../auth/password.js';
+import { deleteUserSessions } from '../auth/sessions.js';
+import { generatePassword, usernameBase } from '../lib/credentials.js';
 import { badRequest, conflict, forbidden, notFound, parse, uuidParam } from '../lib/http.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
@@ -28,6 +31,12 @@ const joinBody = z.object({
     .regex(/^[A-Z0-9]{8}$/, 'Class codes have 8 letters and numbers.'),
 });
 const memberParams = z.object({ id: z.uuid(), userId: z.uuid() });
+const createStudentsBody = z.object({
+  students: z
+    .array(z.object({ displayName: z.string().trim().min(1).max(40) }))
+    .min(1, 'Add at least one student.')
+    .max(60, 'Add at most 60 students at a time.'),
+});
 
 async function loadClass(db: Database, id: string): Promise<ClassRow> {
   const [row] = await db.select().from(classes).where(eq(classes.id, id)).limit(1);
@@ -158,6 +167,7 @@ export async function classRoutes(app: FastifyInstance) {
         id: users.id,
         username: users.username,
         displayName: users.displayName,
+        managedById: users.managedById,
         joinedAt: classMembers.joinedAt,
       })
       .from(classMembers)
@@ -181,8 +191,10 @@ export async function classRoutes(app: FastifyInstance) {
     return {
       class: { ...summary, joinCode: row.joinCode, createdAt: row.createdAt.toISOString() },
       role: 'teacher' as const,
-      members: members.map((m) => ({
+      members: members.map(({ managedById, ...m }) => ({
         ...m,
+        /** The teacher created this account, so they may reset its password. */
+        managed: managedById === me.id,
         joinedAt: m.joinedAt.toISOString(),
         completedTutorials: progress.filter((p) => p.userId === m.id).map((p) => p.tutorialId),
         projectCount: projectCounts.find((c) => c.ownerId === m.id)?.n ?? 0,
@@ -209,6 +221,73 @@ export async function classRoutes(app: FastifyInstance) {
       .orderBy(desc(projects.updatedAt));
     return { items: rows.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString() })) };
   });
+
+  /** Teachers create student accounts in bulk (students without email, like Scratch classes). */
+  app.post(
+    '/:id/students',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const me = requireUser(request);
+      requireTeacher(me);
+      const { id } = parse(uuidParam, request.params);
+      const row = await loadClass(db, id);
+      if (row.teacherId !== me.id) throw forbidden('Only the class teacher can add students.');
+      const { students } = parse(createStudentsBody, request.body);
+      const created: { id: string; username: string; displayName: string; password: string }[] = [];
+      for (const student of students) {
+        const base = usernameBase(student.displayName);
+        let username = '';
+        for (let attempt = 0; attempt < 20 && !username; attempt++) {
+          const candidate = `${base}${randomInt(10, attempt < 10 ? 100 : 10000)}`;
+          const taken = await db
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.username, candidate))
+            .limit(1);
+          if (taken.length === 0) username = candidate;
+        }
+        if (!username) throw conflict('Could not find a free username. Try again.');
+        const password = generatePassword();
+        const userId = randomUUID();
+        await db.insert(users).values({
+          id: userId,
+          username,
+          displayName: student.displayName,
+          passwordHash: await hashPassword(password),
+          role: 'student',
+          managedById: me.id,
+        });
+        await db.insert(classMembers).values({ classId: id, userId });
+        created.push({ id: userId, username, displayName: student.displayName, password });
+      }
+      return reply.status(201).send({ students: created });
+    },
+  );
+
+  /** Resets the password of a student account this teacher created. */
+  app.post(
+    '/:id/members/:userId/password',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (request) => {
+      const me = requireUser(request);
+      const { id, userId } = parse(memberParams, request.params);
+      const row = await loadClass(db, id);
+      if (row.teacherId !== me.id) throw forbidden();
+      if (!(await isMember(db, id, userId))) throw notFound('That student is not in this class.');
+      const [student] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!student || student.managedById !== me.id)
+        throw forbidden(
+          'You can only reset passwords for student accounts you created. Students who signed up themselves can change their password in Settings.',
+        );
+      const password = generatePassword();
+      await db
+        .update(users)
+        .set({ passwordHash: await hashPassword(password) })
+        .where(eq(users.id, userId));
+      await deleteUserSessions(db, userId);
+      return { username: student.username, password };
+    },
+  );
 
   app.delete('/:id/members/:userId', async (request, reply) => {
     const me = requireUser(request);

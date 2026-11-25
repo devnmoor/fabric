@@ -1567,3 +1567,53 @@ a.bar-button {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------------------------------------------------------------- accounts (round 2) */
+.row-buttons {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.create-students {
+  margin: 16px 0 24px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.create-students h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+.create-students textarea {
+  width: 100%;
+  font: inherit;
+}
+.logins-table {
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+.logins-table th,
+.logins-table td {
+  border: 1px solid var(--border);
+  padding: 6px 12px;
+  text-align: left;
+}
+.menu kbd {
+  margin-left: 8px;
+  font-size: 0.75em;
+  opacity: 0.6;
+}
+.save-status.conflict {
+  color: #ffd166;
+  font-weight: 600;
+}
+@media print {
+  .site-header,
+  .create-students .row-actions,
+  .progress-table {
+    display: none;
+  }
+}

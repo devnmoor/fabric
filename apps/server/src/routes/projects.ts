@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   createEmptyProject,
+  migrateProject,
   MAX_PROJECT_BYTES,
   parseProject,
   type FabricProject,
@@ -13,7 +14,15 @@ import { requireUser } from '../app.js';
 import type { Database } from '../db/index.js';
 import { projects, users, type Project } from '../db/schema.js';
 import { canViewProject } from '../lib/access.js';
-import { badRequest, forbidden, HttpError, notFound, parse, uuidParam } from '../lib/http.js';
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  HttpError,
+  notFound,
+  parse,
+  uuidParam,
+} from '../lib/http.js';
 
 const title = z.string().trim().min(1, 'Give your project a title.').max(80);
 const description = z.string().max(2000);
@@ -29,6 +38,11 @@ const updateBody = z.object({
   description: description.optional(),
   data: z.unknown().optional(),
   isPublic: z.boolean().optional(),
+  /**
+   * The revision the client's copy is based on. When given, the update only applies if the
+   * project hasn't changed since; otherwise the server answers 409 with the current project.
+   */
+  baseRevision: z.number().int().min(1).optional(),
 });
 
 const listQuery = z.object({ limit: z.coerce.number().int().min(1).max(200).default(100) });
@@ -79,7 +93,8 @@ async function projectDetails(db: Database, id: string, viewerId: string | null)
     description: p.description,
     board: p.board,
     isPublic: p.isPublic,
-    data: p.data,
+    data: migrateProject(p.data),
+    revision: p.revision,
     owner: row.owner,
     canEdit: viewerId === p.ownerId,
     remixOf:
@@ -152,7 +167,9 @@ export async function projectRoutes(app: FastifyInstance) {
     const project = await loadProject(db, id);
     if (project.ownerId !== me.id)
       throw forbidden('Only the owner can change this project. Remix it to make your own copy.');
-    const changes: Partial<typeof projects.$inferInsert> = { updatedAt: new Date() };
+    const changes: Partial<Omit<typeof projects.$inferInsert, 'revision'>> & {
+      revision?: SQL;
+    } = { updatedAt: new Date() };
     if (body.title !== undefined) changes.title = body.title;
     if (body.description !== undefined) changes.description = body.description;
     if (body.data !== undefined) {
@@ -164,8 +181,41 @@ export async function projectRoutes(app: FastifyInstance) {
       changes.isPublic = body.isPublic;
       if (body.isPublic && !project.isPublic) changes.sharedAt = new Date();
     }
-    await db.update(projects).set(changes).where(eq(projects.id, id));
+    const contentChange =
+      body.title !== undefined || body.description !== undefined || body.data !== undefined;
+    if (contentChange) changes.revision = sql`${projects.revision} + 1`;
+    const where =
+      contentChange && body.baseRevision !== undefined
+        ? and(eq(projects.id, id), eq(projects.revision, body.baseRevision))
+        : eq(projects.id, id);
+    const updated = await db.update(projects).set(changes).where(where).returning({
+      id: projects.id,
+    });
+    if (updated.length === 0) {
+      const current = await projectDetails(db, id, me.id);
+      const error = conflict(
+        'This project was changed somewhere else (another tab or device) since you opened it.',
+      );
+      throw new HttpError(error.status, error.code, error.message, { project: current });
+    }
     return { project: await projectDetails(db, id, me.id) };
+  });
+
+  app.post('/projects/:id/duplicate', async (request, reply) => {
+    const me = requireUser(request);
+    const { id } = parse(uuidParam, request.params);
+    const original = await loadProject(db, id);
+    if (original.ownerId !== me.id) throw forbidden('You can only duplicate your own projects.');
+    const newId = randomUUID();
+    await db.insert(projects).values({
+      id: newId,
+      ownerId: me.id,
+      title: `${original.title} (copy)`.slice(0, 80),
+      description: original.description,
+      data: original.data,
+      board: original.board,
+    });
+    return reply.status(201).send({ project: await projectDetails(db, newId, me.id) });
   });
 
   app.delete('/projects/:id', async (request, reply) => {

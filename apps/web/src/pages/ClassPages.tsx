@@ -235,9 +235,10 @@ export function ClassDetailPage() {
           Delete class
         </button>
       </div>
+      <CreateStudents classId={data.class.id} onCreated={load} />
       {data.members.length === 0 ? (
         <div className="empty">
-          <p>No students yet. Share the class code above.</p>
+          <p>No students yet. Share the class code above, or create accounts for them.</p>
         </div>
       ) : (
         <div className="table-wrap">
@@ -281,7 +282,33 @@ export function ClassDetailPage() {
                         {m.projectCount}
                       </button>
                     </td>
-                    <td>
+                    <td className="row-buttons">
+                      {m.managed && (
+                        <button
+                          className="btn btn-ghost btn-small"
+                          onClick={async () => {
+                            if (
+                              !(await dialogs.confirm(
+                                `Give ${m.displayName} a new password? They'll be logged out everywhere.`,
+                                { confirmLabel: 'Reset password' },
+                              ))
+                            )
+                              return;
+                            try {
+                              const res = await api.post<{ username: string; password: string }>(
+                                `/api/classes/${data.class.id}/members/${m.id}/password`,
+                              );
+                              await dialogs.alert(
+                                `New password for @${res.username}: ${res.password}`,
+                              );
+                            } catch (e) {
+                              await dialogs.alert(errorMessage(e));
+                            }
+                          }}
+                        >
+                          Reset password
+                        </button>
+                      )}
                       <button
                         className="btn btn-ghost btn-small"
                         onClick={async () => {
@@ -312,6 +339,128 @@ export function ClassDetailPage() {
             </tbody>
           </table>
         </div>
+      )}
+    </div>
+  );
+}
+
+interface CreatedStudent {
+  id: string;
+  username: string;
+  displayName: string;
+  password: string;
+}
+
+/** Teachers type a list of names; Fabric creates accounts and shows the logins once. */
+function CreateStudents({ classId, onCreated }: { classId: string; onCreated: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [names, setNames] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<CreatedStudent[] | null>(null);
+
+  async function create() {
+    const list = names
+      .split('\n')
+      .map((n) => n.trim())
+      .filter(Boolean);
+    if (list.length === 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.post<{ students: CreatedStudent[] }>(
+        `/api/classes/${classId}/students`,
+        { students: list.map((displayName) => ({ displayName })) },
+      );
+      setCreated(res.students);
+      setNames('');
+      onCreated();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open)
+    return (
+      <p>
+        <button className="btn btn-ghost btn-small" onClick={() => setOpen(true)}>
+          Create student accounts
+        </button>{' '}
+        <span className="muted small">
+          For students without email. You can reset these passwords later.
+        </span>
+      </p>
+    );
+  return (
+    <div className="card create-students">
+      <h2>Create student accounts</h2>
+      {created ? (
+        <>
+          <p>
+            Write these down or print this page now: <strong>passwords aren't shown again</strong>{' '}
+            (you can reset them later).
+          </p>
+          <table className="logins-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Username</th>
+                <th>Password</th>
+              </tr>
+            </thead>
+            <tbody>
+              {created.map((s) => (
+                <tr key={s.id}>
+                  <td>{s.displayName}</td>
+                  <td>
+                    <code>{s.username}</code>
+                  </td>
+                  <td>
+                    <code>{s.password}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="row-actions">
+            <button className="btn btn-ghost" onClick={() => window.print()}>
+              Print
+            </button>
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setCreated(null);
+                setOpen(false);
+              }}
+            >
+              Done
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <label className="field">
+            <span>One name per line</span>
+            <textarea
+              className="input"
+              rows={6}
+              value={names}
+              onChange={(e) => setNames(e.target.value)}
+              placeholder={'Ada Lovelace\nAlan Turing'}
+            />
+          </label>
+          {error && <ErrorNote message={error} />}
+          <div className="row-actions">
+            <button className="btn btn-ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+            <button className="btn btn-primary" disabled={busy} onClick={create}>
+              {busy ? 'Creating…' : 'Create accounts'}
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

@@ -24,6 +24,8 @@ export interface ProjectDetails {
   board: BoardId;
   isPublic: boolean;
   data: FabricProject;
+  /** Increases on every content change; sent back as `baseRevision` to detect conflicts. */
+  revision: number;
   owner: { username: string; displayName: string };
   canEdit: boolean;
   remixOf: { id: string; title: string; owner: string | null } | null;
@@ -88,6 +90,8 @@ export interface ClassMember {
   displayName: string;
   joinedAt: string;
   completedTutorials: string[];
+  /** The teacher created this account and can reset its password. */
+  managed: boolean;
   projectCount: number;
 }
 

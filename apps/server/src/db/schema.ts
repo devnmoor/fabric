@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -28,6 +29,10 @@ export const users = pgTable(
     email: text('email').unique(),
     passwordHash: text('password_hash').notNull(),
     role: text('role').$type<Role>().notNull().default('student'),
+    /** Set for student accounts a teacher created; that teacher may reset the password. */
+    managedById: uuid('managed_by_id').references((): AnyPgColumn => users.id, {
+      onDelete: 'set null',
+    }),
     createdAt: createdAt(),
   },
   (t) => [check('users_role_check', sql`${t.role} in ('student', 'teacher')`)],
@@ -57,6 +62,8 @@ export const projects = pgTable(
     title: text('title').notNull(),
     description: text('description').notNull().default(''),
     data: jsonb('data').$type<FabricProject>().notNull(),
+    /** Goes up by one on every content change; clients send it back to detect conflicting edits. */
+    revision: integer('revision').notNull().default(1),
     board: text('board').notNull(),
     isPublic: boolean('is_public').notNull().default(false),
     remixOfId: uuid('remix_of_id').references((): AnyPgColumn => projects.id, {

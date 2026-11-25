@@ -239,13 +239,19 @@ export class ProjectBuilder {
   build(): FabricProject {
     const counter = { n: 0 };
     return {
-      version: 1,
+      version: 2,
       workspace: {
         blocks: { languageVersion: 0, blocks: this.scripts.map((s) => withIds(s, 'b', counter)) },
         variables: this.variables.map(({ id, name }) => ({ id, name })),
       },
       variableBits: Object.fromEntries(this.variables.map((v) => [v.id, v.bits])),
+      lists: {},
       board: this.board,
+      top: { kind: 'blocks' },
+      files: [],
+      fsms: [],
+      datapaths: [],
+      layouts: {},
     };
   }
 }

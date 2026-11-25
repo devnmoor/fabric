@@ -10,6 +10,7 @@ type Request =
       kind: 'confirm';
       message: string;
       confirmLabel?: string;
+      cancelLabel?: string;
       danger?: boolean;
       resolve: (ok: boolean) => void;
     }
@@ -31,7 +32,10 @@ function enqueue(r: Request) {
 export const dialogs = {
   alert: (message: string) =>
     new Promise<void>((resolve) => enqueue({ kind: 'alert', message, resolve })),
-  confirm: (message: string, options: { confirmLabel?: string; danger?: boolean } = {}) =>
+  confirm: (
+    message: string,
+    options: { confirmLabel?: string; cancelLabel?: string; danger?: boolean } = {},
+  ) =>
     new Promise<boolean>((resolve) => enqueue({ kind: 'confirm', message, ...options, resolve })),
   prompt: (message: string, defaultValue = '') =>
     new Promise<string | null>((resolve) =>
@@ -125,7 +129,7 @@ export function DialogHost() {
         <div className="modal-actions">
           {current.kind !== 'alert' && (
             <button type="button" className="btn btn-ghost" onClick={cancel}>
-              Cancel
+              {(current.kind === 'confirm' && current.cancelLabel) || 'Cancel'}
             </button>
           )}
           <button

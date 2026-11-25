@@ -12,7 +12,7 @@ import {
   type Tutorial,
   type VariableBits,
 } from '@fabric/core';
-import { api, errorMessage } from '../api/client';
+import { api, ApiError, errorMessage } from '../api/client';
 import type { ProjectDetails } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { dialogs } from '../components/dialogs';
@@ -31,7 +31,7 @@ import { VerilogPanel } from './VerilogPanel';
 
 type Mode =
   { kind: 'draft' } | { kind: 'project'; id: string } | { kind: 'tutorial'; tutorial: Tutorial };
-type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'error' | 'local' | 'readonly';
+type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'error' | 'local' | 'readonly' | 'conflict';
 type Tab = 'problems' | 'verilog' | 'build' | 'tutorial';
 
 const DRAFT_KEY = 'fabric:draft';
@@ -185,14 +185,24 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
   }, [diagnostics]);
 
   // ------------------------------------------------------------------ saving
-  const dirty = useRef(false);
+  // Saves never overlap: a change made while a save is in flight queues one more save, which
+  // reads the latest project from `latest` (not from a stale closure) and the newest revision.
+  const latest = useRef({ project, title, meta });
+  latest.current = { project, title, meta };
+  const inFlight = useRef<Promise<void> | null>(null);
+  const saveAgain = useRef(false);
+  const skipNextSave = useRef(false);
   const firstRender = useRef(true);
+
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
       return;
     }
-    dirty.current = true;
+    if (skipNextSave.current) {
+      skipNextSave.current = false;
+      return;
+    }
     if (mode.kind === 'tutorial') {
       storage.set(tutorialKey(mode.tutorial.id), project);
       return;
@@ -205,25 +215,51 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
         return;
       }
     }
-    setStatus('unsaved');
+    setStatus((s) => (s === 'conflict' ? s : 'unsaved'));
     const timer = setTimeout(() => void save(), 1200);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, title]);
 
-  async function save(): Promise<void> {
+  // A draft made while signed out becomes a real project as soon as you're signed in.
+  useEffect(() => {
+    if (mode.kind === 'draft' && user && storage.get(DRAFT_KEY)) void save();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  async function save(force = false): Promise<void> {
     if (readOnly || mode.kind === 'tutorial') return;
     if (!user) {
       setStatus('local');
       return;
     }
+    if (inFlight.current) {
+      saveAgain.current = true;
+      return;
+    }
+    inFlight.current = saveOnce(force);
+    try {
+      await inFlight.current;
+    } finally {
+      inFlight.current = null;
+    }
+    if (saveAgain.current) {
+      saveAgain.current = false;
+      await save();
+    }
+  }
+
+  async function saveOnce(force: boolean): Promise<void> {
+    const { project, title, meta } = latest.current;
     setStatus('saving');
     try {
       if (meta) {
         const res = await api.patch<{ project: ProjectDetails }>(`/api/projects/${meta.id}`, {
           title,
           data: project,
+          ...(force ? {} : { baseRevision: meta.revision }),
         });
+        latest.current.meta = res.project;
         setMeta(res.project);
       } else {
         if (creating.current) return;
@@ -239,18 +275,56 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
         });
         return;
       }
-      dirty.current = false;
       setStatus('saved');
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        setStatus('conflict');
+        void resolveConflict(e);
+        return;
+      }
       setStatus('error');
       console.error(e);
     }
   }
 
+  /** Someone saved this project elsewhere since we loaded it: let the user pick a version. */
+  async function resolveConflict(error: ApiError) {
+    const theirs = (error.body as { error?: { details?: { project?: ProjectDetails } } })?.error
+      ?.details?.project;
+    const keepMine = await dialogs.confirm(
+      'This project was changed in another tab or on another device since you opened it. ' +
+        'Keep your version here (replacing those changes), or load the other version?',
+      { confirmLabel: 'Keep my version', cancelLabel: 'Load the other version' },
+    );
+    if (keepMine || !theirs) {
+      await save(true);
+      return;
+    }
+    skipNextSave.current = true;
+    latest.current.meta = theirs;
+    setMeta(theirs);
+    setTitle(theirs.title);
+    loadProject(theirs.data);
+    setStatus('saved');
+  }
+
+  // Ctrl+S / Cmd+S saves right away.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void save();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Warn before leaving with unsaved changes.
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (status === 'unsaved' || status === 'saving') e.preventDefault();
+      if (status === 'unsaved' || status === 'saving' || status === 'conflict') e.preventDefault();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
@@ -268,9 +342,22 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
     setProject((p) => ({ ...p, board }));
   }
 
+  /** Replaces everything in the editor with `next` (the workspace reloads through Blockly). */
   function loadProject(next: FabricProject) {
-    setProject((p) => ({ ...p, variableBits: next.variableBits, board: next.board }));
+    setProject((p) => ({ ...next, workspace: p.workspace }));
     ws.current?.load(next.workspace);
+  }
+
+  async function duplicate() {
+    setMenuOpen(false);
+    if (!meta) return;
+    try {
+      await save();
+      const res = await api.post<{ project: ProjectDetails }>(`/api/projects/${meta.id}/duplicate`);
+      navigate(`/projects/${res.project.id}/edit`, { state: { fresh: res.project } });
+    } catch (e) {
+      await dialogs.alert(errorMessage(e));
+    }
   }
 
   async function remix() {
@@ -356,6 +443,7 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
     error: "Couldn't save. Retrying when you make a change.",
     local: 'Saved in this browser. Log in to keep it.',
     readonly: '',
+    conflict: 'Changed elsewhere: choose a version',
   };
 
   return (
@@ -388,7 +476,12 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
                     void save();
                   }}
                 >
-                  Save now
+                  Save now <kbd>Ctrl/⌘ S</kbd>
+                </button>
+              )}
+              {meta?.canEdit && (
+                <button role="menuitem" onClick={duplicate}>
+                  Duplicate
                 </button>
               )}
               <button
