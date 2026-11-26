@@ -21,7 +21,7 @@ import {
 } from './netlist.js';
 
 export const X = 2;
-type Tri = 0 | 1 | 2;
+export type Tri = 0 | 1 | 2;
 
 export class NetlistError extends Error {
   constructor(
@@ -48,7 +48,7 @@ export interface NetSignal {
   enumLabels: Map<number, string>;
 }
 
-export interface SimSnapshot {
+export interface NetlistSnapshot {
   values: Uint8Array;
   memories: bigint[][];
   ticks: number;
@@ -167,7 +167,7 @@ export class NetlistSimulator {
   private readonly asyncRegs: Register[] = [];
   private readonly clockBit: number | null;
   private readonly byName = new Map<string, NetSignal>();
-  private readonly initial: SimSnapshot;
+  private readonly initial: NetlistSnapshot;
 
   constructor(
     readonly module: YosysModule,
@@ -573,7 +573,7 @@ export class NetlistSimulator {
     return this.memories;
   }
 
-  snapshot(): SimSnapshot {
+  snapshot(): NetlistSnapshot {
     return {
       values: this.v.slice(),
       memories: this.memories.map((m) => m.words.slice()),
@@ -581,7 +581,7 @@ export class NetlistSimulator {
     };
   }
 
-  restore(snapshot: SimSnapshot): void {
+  restore(snapshot: NetlistSnapshot): void {
     this.v.set(snapshot.values);
     snapshot.memories.forEach((words, i) => {
       this.memories[i]!.words = words.slice();
@@ -607,9 +607,24 @@ export class NetlistSimulator {
     return this.v;
   }
 
-  /** Recomputes combinational logic once, ignoring async resets. */
-  evaluate(): void {
-    for (const node of this.comb) node.run();
+  /**
+   * Recomputes combinational logic once, ignoring async resets. Bits in `forced` keep the
+   * given value even if logic drives them (used to explore "what if this condition is true").
+   */
+  evaluate(forced?: Map<number, Tri>): void {
+    if (!forced || forced.size === 0) {
+      for (const node of this.comb) node.run();
+      return;
+    }
+    for (const [bit, value] of forced) this.v[bit] = value;
+    for (const node of this.comb) {
+      node.run();
+      for (const out of node.outputs)
+        for (let i = 0; i < out.length; i++) {
+          const f = forced.get(out[i]!);
+          if (f !== undefined) this.v[out[i]!] = f;
+        }
+    }
   }
 }
 

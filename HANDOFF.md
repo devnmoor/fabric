@@ -131,6 +131,18 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   widths, sets `CLK_HZ`). `buildBitstream` takes `top` (default `fabric_board`) and reads `.sv`
   with `-sv`.
 
+- DONE + tested: FSM graphs. `packages/core/src/fsm-graph.ts` (`FsmGraph` model,
+  `scriptFsmGraph`/`programFsmGraphs` for block scripts: idle + one state per block, readable
+  conditions; `observedFsmGraph` from a value history). `packages/core/src/hdl/fsm-extract.ts`
+  (`extractFsm(sim, signal)`, `fsmCandidates`, `NetlistNamer` for readable expressions,
+  `negate`): partial 3-valued evaluation, branches on the nearest unknown mux select (following
+  only active mux inputs) or on an input/register bit for enables; sync/async reset shown as a
+  note; paths simplified (a&&b + a&&!b → a). Block simulator snapshot now has `scriptStates`.
+  `NetlistSimulator.evaluate(forced)` supports forcing bits. Tests:
+  `packages/toolchain/test/fsm.test.ts`, block graph test in `core/test/compiler.test.ts`.
+- NEXT: server `POST /api/hdl/analyze` + HDL builds, then the web UI (code editor, HDL on the
+  virtual board, FSM diagram, debugger, datapath), then M4 blocks.
+
 ### Earlier resume notes (session 1; steps 1 and 3 above are now done)
 
 Committed but **unused and untested** (not exported from `packages/core/src/index.ts` yet):

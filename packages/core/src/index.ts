@@ -14,3 +14,5 @@ export * from './tutorials/index.js';
 export * from './hdl/netlist.js';
 export * from './hdl/board-ports.js';
 export * from './hdl/sim.js';
+export * from './hdl/fsm-extract.js';
+export * from './fsm-graph.js';

@@ -125,3 +125,18 @@ describe('boards', () => {
     expect(messages).toContain('no buttons');
   });
 });
+
+describe('FSM graphs of block scripts', async () => {
+  const { programFsmGraphs } = await import('../src/fsm-graph.js');
+  const { compileProject } = await import('../src/compiler/index.js');
+  const { getTutorial } = await import('../src/tutorials/index.js');
+  it('has one state per block plus idle, with readable conditions', () => {
+    const program = compileProject(getTutorial('blink')!.solution()).program!;
+    const [g] = programFsmGraphs(program);
+    expect(g!.states[0]!.label).toBe('idle');
+    expect(g!.states.length).toBe(program.scripts[0]!.states.length + 1);
+    expect(g!.initial).toBe(`s${program.scripts[0]!.entry}`);
+    expect(g!.transitions.some((t) => /after 500 ms/.test(t.label))).toBe(true);
+    expect(g!.states.slice(1).every((s) => s.blockId)).toBe(true);
+  });
+});

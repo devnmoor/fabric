@@ -57,6 +57,8 @@ export interface SimSnapshot {
   timerMs: number;
   /** For each script: the id of the block it is running, or `null` when idle. */
   activeBlocks: (string | null)[];
+  /** For each script: its FSM state number (0 = idle), as in the FSM diagram. */
+  scriptStates: number[];
 }
 
 function conditioner(): InputConditioner {
@@ -446,6 +448,7 @@ export class Simulator {
         bits: v.bits,
       })),
       timerMs: r.timerMs,
+      scriptStates: r.scripts.map((s) => s.state),
       activeBlocks: this.program.scripts.map((script, i) => {
         const state = r.scripts[i]!.state;
         return state === 0 ? null : (script.states[state - 1]?.blockId ?? null);
