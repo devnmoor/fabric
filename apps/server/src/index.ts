@@ -3,7 +3,7 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { openDatabase } from './db/index.js';
 import { deleteExpiredSessions } from './auth/sessions.js';
-import { CachedBuildService, DisabledBuildService } from './services/builds.js';
+import { CachedBuildService } from './services/builds.js';
 
 const config = loadConfig();
 const database = await openDatabase({
@@ -13,16 +13,17 @@ const database = await openDatabase({
 });
 if (config.MIGRATE_ON_START) await database.migrate();
 
-const builds = config.BUILDS_ENABLED
-  ? new CachedBuildService(
-      new BuildPool({
-        size: config.BUILD_CONCURRENCY,
-        timeoutMs: config.BUILD_TIMEOUT_MS,
-        maxQueue: config.BUILD_QUEUE,
-        idleTimeoutMs: config.BUILD_IDLE_TIMEOUT_MS,
-      }),
-    )
-  : new DisabledBuildService();
+// The worker pool runs bitstream builds (when enabled) and HDL analysis for the simulator.
+const builds = new CachedBuildService(
+  new BuildPool({
+    size: config.BUILD_CONCURRENCY,
+    timeoutMs: config.BUILD_TIMEOUT_MS,
+    maxQueue: config.BUILD_QUEUE,
+    idleTimeoutMs: config.BUILD_IDLE_TIMEOUT_MS,
+  }),
+  32,
+  config.BUILDS_ENABLED,
+);
 
 const app = await buildApp({ config, database, builds });
 

@@ -18,6 +18,8 @@ export interface HardwareSources {
     'fabric_core.v': string;
     'fabric_board.v': string;
     constraints: { filename: string; text: string };
+    /** All Verilog sources by file name. */
+    verilog: Record<string, string>;
   };
 }
 
@@ -30,13 +32,16 @@ export function prepareHardware(
   const result = compileProject(project, { clockHz: board.clockHz });
   if (!result.program) return { board, diagnostics: result.diagnostics };
   const diagnostics = [...result.diagnostics, ...boardDiagnostics(result.program, board)];
+  const core = emitVerilog(result.program).code;
+  const wrapper = boardTopVerilog(board);
   return {
     board,
     diagnostics,
     files: {
-      'fabric_core.v': emitVerilog(result.program).code,
-      'fabric_board.v': boardTopVerilog(board),
+      'fabric_core.v': core,
+      'fabric_board.v': wrapper,
       constraints: boardConstraints(board),
+      verilog: { 'fabric_core.v': core, 'fabric_board.v': wrapper },
     },
   };
 }

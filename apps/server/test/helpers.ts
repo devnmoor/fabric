@@ -2,7 +2,12 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
-import type { BuildInput, BuildResult } from '@fabric/toolchain';
+import {
+  analyzeHdl,
+  type AnalyzeInput,
+  type BuildInput,
+  type BuildResult,
+} from '@fabric/toolchain';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { openDatabase, type DatabaseHandle } from '../src/db/index.js';
@@ -18,6 +23,10 @@ export class FakePool {
   submit(input: BuildInput) {
     this.calls.push(input);
     return Promise.resolve(this.result(input));
+  }
+  /** HDL analysis runs the real Yosys (in-process), so route tests see real netlists. */
+  analyze(input: AnalyzeInput) {
+    return analyzeHdl(input);
   }
   get stats() {
     return { running: 0, queued: 0, size: 1 };

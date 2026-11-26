@@ -16,3 +16,5 @@ export * from './hdl/board-ports.js';
 export * from './hdl/sim.js';
 export * from './hdl/fsm-extract.js';
 export * from './fsm-graph.js';
+export * from './hdl/project-hdl.js';
+export * from './hdl/generate.js';

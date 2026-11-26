@@ -140,8 +140,17 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   note; paths simplified (a&&b + a&&!b → a). Block simulator snapshot now has `scriptStates`.
   `NetlistSimulator.evaluate(forced)` supports forcing bits. Tests:
   `packages/toolchain/test/fsm.test.ts`, block graph test in `core/test/compiler.test.ts`.
-- NEXT: server `POST /api/hdl/analyze` + HDL builds, then the web UI (code editor, HDL on the
-  virtual board, FSM diagram, debugger, datapath), then M4 blocks.
+- DONE + tested: server `POST /api/hdl/analyze` (`apps/server/src/routes/hdl.ts`; open to
+  signed-out visitors, 40/min, 4 MB body; sets `CLK_HZ=1000` when the top declares it; cached
+  in `CachedBuildService.analyze`). The worker pool is now always created; `BUILDS_ENABLED`
+  only turns bitstream builds off. `POST /api/build` builds HDL-top projects
+  (`prepareHdlHardware` in `routes/build.ts`: analyze → `checkTopPorts` → `boardTopVerilog`
+  with `CLK_HZ` = board clock). Core: `projectHdlFiles`, `simParams`, `RESERVED_FILE_NAMES`
+  (`hdl/project-hdl.ts`); `hdl/generate.ts` is a stub where designer-generated files will go.
+  Global body limit 2 MB. Server tests: `apps/server/test/hdl.test.ts` (the test FakePool runs
+  real Yosys for `analyze`).
+- NEXT: the web UI (code editor, HDL on the virtual board, FSM diagram, debugger, datapath),
+  then M4 blocks.
 
 ### Earlier resume notes (session 1; steps 1 and 3 above are now done)
 

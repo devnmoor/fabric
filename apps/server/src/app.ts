@@ -13,6 +13,7 @@ import { HttpError, forbidden, sendError, unauthorized } from './lib/http.js';
 import type { BuildService } from './services/builds.js';
 import { authRoutes } from './routes/auth.js';
 import { buildRoutes } from './routes/build.js';
+import { hdlRoutes } from './routes/hdl.js';
 import { classRoutes } from './routes/classes.js';
 import { galleryRoutes } from './routes/gallery.js';
 import { healthRoutes } from './routes/health.js';
@@ -58,7 +59,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
             ],
           },
     trustProxy: config.TRUST_PROXY,
-    bodyLimit: 1024 * 1024,
+    bodyLimit: 2 * 1024 * 1024,
   });
 
   app.decorate('deps', deps);
@@ -153,6 +154,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(classRoutes, { prefix: '/api/classes' });
   await app.register(progressRoutes, { prefix: '/api/progress' });
   await app.register(buildRoutes, { prefix: '/api/build' });
+  await app.register(hdlRoutes, { prefix: '/api/hdl' });
 
   // The web app (single-page app): static files, falling back to index.html for client routes.
   const indexHtml = join(config.webDist, 'index.html');
