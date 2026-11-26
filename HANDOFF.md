@@ -5,6 +5,26 @@ this file after every significant change.
 
 _Last updated: 2026-11-25 (session 2)_
 
+## Current state (end of session 2) — read this first
+
+All round 2 requirements are implemented, tested and pushed; CI is green on `main`
+(lint, format, typecheck, unit/integration tests incl. PostgreSQL 16, `e2e.mjs`,
+`e2e-hdl.mjs`, Docker build). Nothing is uncommitted. There is no outstanding task.
+
+Known limits (documented in `docs/HDL.md`, `docs/LANGUAGE.md`, README):
+
+- HDL simulator: one clock (`clk`, rising edge), no latches, no combinational loops; Yosys's
+  synthesizable SystemVerilog subset (no classes/interfaces/assertions).
+- Debugger history keeps the last 5,000 ticks; FSM extraction stops at 64 states and offers
+  registers up to 10 bits; datapath diagrams show the first 250 cells unless "Show everything".
+- HDL analysis needs the server (`/api/hdl/analyze`, 40 requests/minute per visitor).
+- Password reset: teachers (for accounts they created) or the admin CLI; no email.
+- Not deployed to a host; Tang Nano 9K builds need internet; no WebUSB flashing.
+
+Ideas if the user asks for more: Scratch "add item / delete item" (dynamic list length),
+multi-clock simulation, BRAM inference hints for big lists, collaborative editing, an
+"explain this transition" hover in FSM diagrams, more tutorials covering HDL and designers.
+
 ## The user and what they asked for
 
 The user (Nora) asked, in order:
