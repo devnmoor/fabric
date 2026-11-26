@@ -149,8 +149,19 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   (`hdl/project-hdl.ts`); `hdl/generate.ts` is a stub where designer-generated files will go.
   Global body limit 2 MB. Server tests: `apps/server/test/hdl.test.ts` (the test FakePool runs
   real Yosys for `analyze`).
-- NEXT: the web UI (code editor, HDL on the virtual board, FSM diagram, debugger, datapath),
-  then M4 blocks.
+- DONE (typechecks, e2e passes; HDL path not yet exercised in a browser): web simulation layer.
+  `apps/web/src/sim/engine.ts` (`Engine` interface, `BlocksEngine`, `HdlEngine`,
+  `formatValue`); `apps/web/src/editor/useSimulation.ts` rewritten: analyzes HDL through
+  `/api/hdl/analyze` (debounced 600 ms, abortable) when `project.top.kind === 'hdl'`, builds
+  the engine, reports HDL/sim problems as diagnostics (with file/line), and contains the
+  debugger state: `History` (5000 ticks of samples + inputs, checkpoints every 32 ticks),
+  block breakpoints, watchpoints (changes/rises/falls/==/!=/>/<), `seek(tick)` time travel
+  (restore checkpoint + replay recorded inputs), `stepTicks(n)`, `setInput` for non-board HDL
+  inputs, speed 10×. Block `Simulator` gained `checkpoint()/restore()/scriptRegisters()`.
+  Deps added to web: CodeMirror 6 (+ legacy verilog mode), `@dagrejs/dagre`, `elkjs`.
+- NEXT (web UI, in order): code editor + file tabs + top picker (EditorPage), Debug panel
+  (waveforms, breakpoints UI incl. Blockly context menu), FSM panel + diagram, datapath panel,
+  then designers, then M4 blocks.
 
 ### Earlier resume notes (session 1; steps 1 and 3 above are now done)
 

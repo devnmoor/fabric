@@ -96,6 +96,22 @@ export class Simulator {
     this.regs = this.initialRegisters();
   }
 
+  /** A copy of the complete simulator state (for the debugger's history). */
+  checkpoint(): { regs: unknown; tick: number } {
+    return { regs: cloneRegs(this.regs), tick: this.tickCount };
+  }
+
+  /** Goes back to a state saved by {@link checkpoint}. */
+  restore(checkpoint: { regs: unknown; tick: number }): void {
+    this.regs = cloneRegs(checkpoint.regs as Registers);
+    this.tickCount = checkpoint.tick;
+  }
+
+  /** Raw values for the debugger: script state numbers, repeat counters and wait timers. */
+  scriptRegisters(): { state: number; timer: number }[] {
+    return this.regs.scripts.map((s) => ({ state: s.state, timer: s.timer }));
+  }
+
   private initialRegisters(): Registers {
     const p = this.program;
     return {

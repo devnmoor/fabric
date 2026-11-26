@@ -158,7 +158,7 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
   const creating = useRef(false);
 
   const sim = useSimulation(project);
-  const diagnostics = sim.compiled.diagnostics;
+  const diagnostics = sim.diagnostics;
   const problemCount = diagnostics.filter((d) => d.severity !== 'info').length;
   const readOnly = !!meta && !meta.canEdit;
 

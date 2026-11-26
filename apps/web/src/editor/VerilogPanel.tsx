@@ -60,7 +60,8 @@ export function VerilogPanel({
   }
 
   const text = tab === 'core' ? generated.code : tab === 'top' ? top : pins.text;
-  const filename = tab === 'core' ? 'fabric_core.v' : tab === 'top' ? 'fabric_board.v' : pins.filename;
+  const filename =
+    tab === 'core' ? 'fabric_core.v' : tab === 'top' ? 'fabric_board.v' : pins.filename;
   const lines = text.split('\n');
 
   return (

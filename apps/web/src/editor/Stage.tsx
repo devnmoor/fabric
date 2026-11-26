@@ -65,7 +65,7 @@ function isTyping(): boolean {
 /** The virtual Fabric board: LEDs, display, buttons, switches, and the run controls. */
 export function Stage({ sim, compact = false }: { sim: Simulation; compact?: boolean }) {
   const { snapshot, running, setButton, setSwitch } = sim;
-  const canRun = !!sim.compiled.program;
+  const canRun = sim.canRun;
 
   // Keys 1–4 press buttons 0–3 (while held).
   useEffect(() => {
@@ -129,6 +129,7 @@ export function Stage({ sim, compact = false }: { sim: Simulation; compact?: boo
           onChange={(e) => sim.setSpeed(Number(e.target.value) as Speed)}
           aria-label="Simulation speed"
         >
+          <option value={10}>Fast (10×)</option>
           <option value={1}>Real time</option>
           <option value={0.25}>Slow (¼×)</option>
           <option value={0.05}>Very slow (1/20×)</option>
