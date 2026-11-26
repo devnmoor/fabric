@@ -100,6 +100,23 @@ All settings are environment variables, and all are optional. `.env.example` has
 | `BUILDS_PER_MINUTE`     | `6`                  | Builds each visitor may start per minute                                                         |
 | `SESSION_DAYS`          | `30`                 | How long a login lasts                                                                           |
 
+## Account administration
+
+There is no email service, so passwords are reset in one of two ways:
+
+- Teachers reset passwords for student accounts they created (class page → **Reset password**).
+- An administrator runs the admin script on the server:
+
+```sh
+npm run admin -w @fabric/server -- reset-password <username>   # prints a new password
+npm run admin -w @fabric/server -- set-role <username> teacher
+npm run admin -w @fabric/server -- list-users
+# in the Docker image:
+node apps/server/dist/admin-cli.js reset-password <username>
+```
+
+It uses the same `DATABASE_URL` / `DATA_DIR` as the server.
+
 ## Database migrations
 
 Migrations are SQL files in `apps/server/drizzle` and run automatically at startup

@@ -75,8 +75,8 @@ try {
     await page.waitForSelector('.note-success');
   });
 
-  await step('Verilog tab shows the generated hardware', async () => {
-    await clickText('.tabs button', 'Verilog');
+  await step('Code tab shows the generated Verilog', async () => {
+    await clickText('.tabs button', 'Code');
     await page.waitForSelector('.code');
     const text = await page.$eval('.code', (e) => e.textContent);
     if (!text.includes('module fabric_core')) throw new Error('no Verilog');

@@ -96,6 +96,18 @@ so one press is one press.
 | `<> and <>`, `or`, `not`   | Logic                                                                                         |
 | `pick random (a) to (b)`   | From a 16-bit random-number generator. One tick if _a_ and _b_ are fixed; otherwise 33 ticks  |
 
+### Bits (advanced)
+
+At the bottom of Operators. These are one tick each and map straight onto Verilog operators.
+
+| Block                      | Verilog            | Notes                                                      |
+| -------------------------- | ------------------ | ---------------------------------------------------------- |
+| `( ) AND ( )`, `OR`, `XOR` | `a & b`, `\|`, `^` | Bit by bit                                                 |
+| `flip bits of ( )`         | `~a`               | The result is cut to the size of the variable it goes into |
+| `( ) << ( )`, `( ) >> ( )` | `a << n`, `a >> n` | Shifting by 32 or more gives 0                             |
+| `bits (hi) to (lo) of ( )` | `a[hi:lo]`         | Positions are fixed numbers from 0 to 31                   |
+| `bit ( ) of ( ) is 1?`     | `a[n]`             | True or false; the position can change while running       |
+
 The slow versions exist because a full 32-bit divider in one tick would fill a small FPGA and
 slow its clock. Taking 33 ticks still finishes in under 3 microseconds.
 
@@ -124,17 +136,32 @@ warning marker. Common ones:
   a fixed 0.
 - An LED, button or switch the chosen board doesn't have.
 
+## Beyond blocks
+
+A project can also contain SystemVerilog and Verilog files, and drawn state machines and
+datapaths, and any of them can run on the board instead of the blocks. See [HDL.md](HDL.md).
+Scratch-style lists are not available as blocks yet; use an array in an HDL file for memories.
+
 ## Project files
 
 Projects save as `.fabric.json`:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "board": "icebreaker",
+  "top": { "kind": "blocks" },
   "variableBits": { "<variable id>": 16 },
-  "workspace": { "blocks": { "...": "Blockly workspace JSON" } }
+  "workspace": { "blocks": { "...": "Blockly workspace JSON" } },
+  "files": [{ "name": "main.sv", "content": "module main ..." }],
+  "fsms": [],
+  "datapaths": [],
+  "lists": {},
+  "layouts": {}
 }
 ```
 
-Files are limited to 512 KB.
+`top` is `{ "kind": "hdl", "module": "main" }` when a module runs on the board. Files saved in
+the older version 1 format (blocks only) still open.
+
+Projects are limited to 1 MB, and each HDL file to 200 KB.

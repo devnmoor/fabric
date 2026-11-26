@@ -14,8 +14,8 @@ Optional, for the full test suite:
 - [Icarus Verilog](https://steveicarus.github.io/iverilog/) (`iverilog`) for the
   Verilog-versus-simulator checks
 - PostgreSQL, with `TEST_DATABASE_URL=postgres://…` to run the server tests against it
-- Google Chrome, for `node scripts/e2e.mjs` (set `CHROME_PATH` if it isn't at
-  `/usr/bin/google-chrome`)
+- Google Chrome, for `node scripts/e2e.mjs` and `node scripts/e2e-hdl.mjs` (set `CHROME_PATH`
+  if it isn't at `/usr/bin/google-chrome`)
 
 ## Before you open a pull request
 
@@ -44,6 +44,13 @@ Docker build.
   doesn't.
 - **A database change**: edit `apps/server/src/db/schema.ts`, then run `npm run db:generate`
   and commit the new migration in `apps/server/drizzle`.
+
+- **A simulator cell type** (HDL): add it to `combCell` or `addRegister` in
+  `packages/core/src/hdl/sim.ts` and a design using it to `packages/toolchain/test/hdl.test.ts`
+  so it's compared with Icarus Verilog.
+- **A datapath designer component**: add it to `COMPONENTS` and `generateDatapathModule` in
+  `packages/core/src/hdl/generate.ts`, and to `PARAMS` in `DatapathDesigner.tsx` if it has
+  settings.
 
 ## Ground rules
 

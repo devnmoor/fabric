@@ -91,6 +91,37 @@ line ranges, which the editor uses to highlight the hardware for the selected bl
 (inverting active-low ones) and ties off unused inputs. `boardConstraints` writes the `.pcf`
 (iCE40) or `.cst` (Gowin) pin file.
 
+## HDL: SystemVerilog and Verilog
+
+```
+ .sv/.v files ──▶ POST /api/hdl/analyze ──▶ Yosys (WebAssembly, worker pool)
+                  read_verilog [-sv]; hierarchy -top T [-chparam CLK_HZ 1000];
+                  proc; flatten; opt; memory -nomap; write_json
+                                         │  flattened coarse-grain netlist (JSON)
+                                         ▼
+ browser: NetlistSimulator (core/hdl/sim.ts) ─┬─▶ virtual board, debugger
+                                              ├─▶ FSM extraction (core/hdl/fsm-extract.ts)
+                                              └─▶ datapath diagram (web/diagrams/datapath.ts)
+```
+
+- `core/hdl/sim.ts` simulates Yosys's coarse-grain cells (`$add`, `$mux`, `$pmux`, `$eq`,
+  shifts, `$dff`/`$dffe`/`$sdff*`/`$adff*`/`$dffsr*`/`$aldff*`, `$mem_v2`, …) with three-valued
+  bits (0, 1, X). Combinational cells are sorted topologically once; each tick settles them,
+  computes every register's next value, then updates all registers and memory writes together.
+  It refuses latches, clocks other than the top `clk`, falling-edge clocks and combinational
+  loops with explanations. `packages/toolchain/test/hdl.test.ts` compares it with Icarus
+  Verilog cycle by cycle on sample designs.
+- `core/hdl/fsm-extract.ts` finds a register's state machine: for each reachable state value it
+  fixes the register, makes all inputs and other registers X, evaluates the next-state logic,
+  and branches on the nearest unknown multiplexer select (or, for enables, the nearest unknown
+  input bit). Paths become conditions rendered from the netlist (`NetlistNamer`), simplified
+  (`a && b` + `a && !b` → `a`). Enum names come from Yosys's `enum_value_*` attributes.
+- `core/hdl/board-ports.ts` defines the board port contract, finds module names without
+  elaborating, and detects a `CLK_HZ` parameter; `boardTopVerilog(board, design)` wraps either
+  `fabric_core` (blocks) or an HDL top in the `fabric_board` module.
+- `core/hdl/generate.ts` turns FSM and datapath designs into SystemVerilog; those files are
+  included wherever the project's HDL is used (`projectHdlFiles`).
+
 ## packages/toolchain
 
 `buildBitstream(input)` runs, in memory:
@@ -104,6 +135,9 @@ The tools are YoWASP's WebAssembly builds, so the server needs nothing installed
 reports logic used and available, Fmax, whether timing was met, warnings and the full log.
 Designs that don't fit get a plain-language explanation.
 
+`analyzeHdl(input)` runs the HDL analysis script above and parses Yosys's errors into
+file/line messages. Analysis jobs share the worker pool with builds.
+
 `BuildPool` runs builds on worker threads (`BUILD_CONCURRENCY`, default 1), with a queue limit,
 a per-build timeout that kills stuck workers, and an idle timeout that stops a quiet worker to
 return its memory. A warm worker builds an iCE40 design in about 3 seconds; a cold one in about 9. Peak memory is about 1.7 GB per running build.
@@ -114,8 +148,14 @@ Fastify 5 with Drizzle ORM. It runs on PostgreSQL (`DATABASE_URL`) or, when that
 an embedded PGlite database stored in `DATA_DIR`, which is what development and tests use.
 Migrations live in `apps/server/drizzle` and run at startup.
 
-**Tables**: `users`, `sessions`, `projects` (with `remix_of_id`), `classes`, `class_members`,
+**Tables**: `users` (with `managed_by_id` for teacher-created accounts), `sessions`,
+`projects` (with `remix_of_id` and `revision`), `classes`, `class_members`,
 `tutorial_progress`.
+
+**Saving**: every content change increments `projects.revision`. The editor sends the revision
+its copy is based on (`baseRevision`); if someone saved in between, the server answers 409 with
+the current project and the editor asks which version to keep. Saves from one editor never
+overlap.
 
 **API** (all under `/api`, JSON in and out):
 
@@ -160,8 +200,16 @@ React 19, React Router 7 and Vite. The editor (`src/editor`) wraps Blockly 12 wi
 renderer and the shared block definitions from `@fabric/core`. Blockly's alert/confirm/prompt
 dialogs are replaced with the app's own.
 
-- `useSimulation` drives the simulator from `requestAnimationFrame` at real time, ¼ or 1/20
-  speed, capped at 400 ticks per frame, and highlights running blocks.
+- `sim/engine.ts` puts the block simulator and the netlist simulator behind one `Engine`
+  interface (board view, signals, samples, checkpoints).
+- `useSimulation` compiles blocks or analyzes HDL (debounced), drives the engine from
+  `requestAnimationFrame` (10×, real time, ¼ or 1/20 speed), records a 5,000-tick history with
+  checkpoints every 32 ticks for waveforms and time travel, and checks breakpoints and
+  watchpoints after every tick.
+- `DebugPanel` + `debug/Waveform.tsx` (canvas), `FsmPanel` + `diagrams/FsmDiagram.tsx` (dagre
+  layout, SVG), `DatapathPanel` + `diagrams/datapath.ts` (ELK layout, SVG),
+  `designers/FsmDesigner.tsx` and `designers/DatapathDesigner.tsx`, and `CodeEditor.tsx`
+  (CodeMirror 6).
 - `Stage` is the virtual board (keyboard keys 1–4 press the buttons).
 - `VerilogPanel`, `ProblemsPanel`, `BuildPanel` and `TutorialPanel` are the side tabs.
 - `EditorPage` handles three modes: a signed-out draft (kept in `localStorage`), a saved
@@ -181,3 +229,5 @@ Simulation runs at 1 tick = 1 ms so it can be watched; the hardware runs at the 
   `TEST_DATABASE_URL` is set.
 - `scripts/e2e.mjs`: drives Chrome through the main flows (tutorial, Verilog, sign-up,
   autosave, a real build, sharing, classes) and fails on any console error.
+- `scripts/e2e-hdl.mjs`: HDL files, running SystemVerilog on the board, the debugger
+  (watchpoint, rewind), FSM and datapath diagrams for HDL and blocks, and both designers.

@@ -8,11 +8,22 @@ blocks they already know from Scratch (`when ⚑ clicked`, `forever`, `wait 0.5 
 virtual board in the browser, the generated Verilog sits one tab away, and one click builds a
 bitstream for a $25–70 FPGA board.
 
+When students outgrow the blocks, the same editor takes **SystemVerilog and Verilog**: write
+modules by hand, or draw a state machine or a datapath and let Fabric write the code. A
+debugger with waveforms and time travel, and state and datapath diagrams generated from the
+design, show what the hardware is doing.
+
 ![The Fabric editor running the "Blink an LED" tutorial](docs/images/editor.png)
 
 | See the hardware                                                 | Build for a real board                                            |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
 | ![Generated Verilog next to the blocks](docs/images/verilog.png) | ![Building a bitstream for the iCEBreaker](docs/images/build.png) |
+
+| Debug with waveforms and time travel                 | FSMs extracted from your SystemVerilog            |
+| ---------------------------------------------------- | ------------------------------------------------- |
+| ![The debugger](docs/images/debugger.png)            | ![A generated state diagram](docs/images/fsm.png) |
+| **Datapath generated from the netlist, live values** | **Draw a state machine; Fabric writes the code**  |
+| ![A generated datapath](docs/images/datapath.png)    | ![The FSM designer](docs/images/fsm-designer.png) |
 
 ## What's in it
 
@@ -22,18 +33,38 @@ bitstream for a $25–70 FPGA board.
 - **Cycle-accurate simulator**: the virtual board has 8 LEDs, a 4-digit display, 4 buttons
   (keys 1–4) and 4 switches. Running blocks glow. Step one clock tick at a time or slow it down.
 - **Real hardware compiler**: each script becomes a finite-state machine. Fabric writes
-  readable Verilog (`fabric_core.v`, `top.v`, pin constraints), with the code for the selected
+  readable Verilog (`fabric_core.v`, `fabric_board.v`, pin constraints), with the code for the selected
   block highlighted. The simulator and the Verilog are checked against each other tick for tick
   with Icarus Verilog in the test suite.
 - **One-click FPGA builds** with Yosys and nextpnr compiled to WebAssembly (YoWASP), so the
   server needs no native toolchain. Supported boards: iCEBreaker, iCEstick, and Tang Nano 9K
   (beta).
+- **SystemVerilog and Verilog**: add `.sv`/`.v` files (or import them), edit them in a code
+  editor with problems shown on the right line, and pick any module to run on the board. Yosys
+  elaborates the code on the server; a cycle-accurate netlist simulator runs it in the browser
+  (checked against Icarus Verilog in the tests). See [docs/HDL.md](docs/HDL.md).
+- **Debugger** for blocks and HDL: pause, step, step 10/100, go back in time, breakpoints on
+  blocks, watchpoints on signals, waveforms of any signal, values of every signal at any tick,
+  and VCD export for GTKWave.
+- **FSM diagrams**, generated: one per block script, and the state machine behind any register
+  in your HDL (with SystemVerilog enum names and readable conditions), or what a signal actually
+  did in the simulation. The current state lights up while it runs.
+- **Datapath diagrams**, generated from the netlist of your blocks or HDL, with live values on
+  the wires. Click a component to jump to its block or line of code.
+- **Designers**: draw an FSM (states, transitions with conditions, Moore outputs) or a datapath
+  (registers, adders, comparators, multiplexers, …) and Fabric generates SystemVerilog you can
+  run, build, diagram and read.
+- **Advanced blocks** for when students are ready: bitwise AND/OR/XOR/NOT, shifts, bit slices,
+  bit tests and ≤ ≠ ≥.
 - **Tutorials** with automatic checking: Blink an LED, Button, Counter, Traffic light and
   Reaction game. Progress is checked on the server by running the student's program in the
   simulator.
-- **Accounts and sharing**: save projects, autosave, share to the Explore gallery, remix,
-  profiles, and download/upload `.fabric.json` files. No account is needed to try it.
-- **Classes**: teachers create a class with a join code, see each student's tutorial progress
+- **Accounts and sharing**: save projects (autosave, Ctrl/⌘+S, and a warning instead of a
+  silent overwrite when the same project was changed in another tab), duplicate, share to the
+  Explore gallery, remix, profiles, and download/upload `.fabric.json` files. No account is
+  needed to try it; a draft made while signed out is saved when you sign in.
+- **Classes**: teachers create a class with a join code, or create student accounts for
+  students without email (and reset their passwords), see each student's tutorial progress
   and open their projects.
 
 ## Quick start
@@ -101,6 +132,7 @@ More reading:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how blocks become hardware, and how the pieces
   fit together
 - [docs/LANGUAGE.md](docs/LANGUAGE.md): every block and exactly what it does in hardware
+- [docs/HDL.md](docs/HDL.md): SystemVerilog/Verilog, the debugger, the diagrams and designers
 - [docs/HARDWARE.md](docs/HARDWARE.md): boards, pins, and flashing a bitstream
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
 

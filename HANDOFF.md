@@ -3,7 +3,7 @@
 Working notes so the next work session can pick up exactly where the last one stopped. Update
 this file after every significant change.
 
-_Last updated: 2026-11-25 16:46 ET_
+_Last updated: 2026-11-25 (session 2)_
 
 ## The user and what they asked for
 
@@ -91,7 +91,7 @@ Interpret incomplete wording in the most useful, technically sound way and recor
 - [x] M5 Debugger (breakpoints, waveforms, history, VCD)
 - [x] M6 FSM visualizer (blocks, HDL, observed) + FSM designer
 - [x] M7 Datapath visualizer + datapath designer
-- [ ] M8 Docs, e2e coverage, final CI
+- [x] M8 Docs, e2e coverage (CI result: see progress log)
 
 ### Progress log (newest last)
 
@@ -208,7 +208,18 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   diagrams handle them. New sample program `bit-operations` passes the iverilog cross-check.
   Not done: Scratch-style lists (memories) as blocks; advanced users can use HDL arrays or
   the RAM support in HDL files instead (documented as a limitation).
-- NEXT: docs (LANGUAGE.md new blocks, HDL guide, README, ARCHITECTURE), CI check, final notes.
+- DONE: docs. New `docs/HDL.md` (HDL files, board port contract, `CLK_HZ`, supported subset,
+  simulator rules, debugger, FSM/datapath diagrams, designers, blocks → code); README feature
+  list + new screenshots (`docs/images/debugger.png`, `fsm.png`, `datapath.png`,
+  `fsm-designer.png`, `datapath-designer.png`); LANGUAGE.md (≤≠≥, Bits (advanced), project
+  format v2, lists not available); ARCHITECTURE.md (HDL pipeline, new routes, saving with
+  revisions, web engine/debugger); DEPLOY.md (admin CLI); CONTRIBUTING.md.
+- Fixed: `scripts/e2e.mjs` still clicked the old "Verilog" tab (renamed "Code"); this was why
+  CI's end-to-end step failed on the previous pushes.
+- Local test status (all green): lint, typecheck, format, core 43 tests, toolchain 31 (+1
+  Gowin skipped), server 34 on PGlite and 34 on PostgreSQL 16, `e2e.mjs`, `e2e-hdl.mjs`.
+  Note: the local PostgreSQL for `TEST_DATABASE_URL` must be started after a sandbox restart:
+  `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pgdata -o '-p 5433 -k /tmp' -l /tmp/pg.log start"`.
 
 ### Earlier resume notes (session 1; steps 1 and 3 above are now done)
 
