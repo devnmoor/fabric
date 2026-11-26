@@ -87,7 +87,7 @@ Interpret incomplete wording in the most useful, technically sound way and recor
 - [x] M2 Project format v2 (HDL files, top selection, designs, layouts; v1 migrates) + code
       editor + import/export `.v`/`.sv`
 - [x] M3 Yosys analysis endpoint + netlist simulator + HDL on the virtual board + HDL builds
-- [x] M4 Advanced blocks (bitwise, shifts, slices, ≤≠≥; lists NOT done)
+- [x] M4 Advanced blocks (bitwise, shifts, slices, ≤≠≥, lists/memories)
 - [x] M5 Debugger (breakpoints, waveforms, history, VCD)
 - [x] M6 FSM visualizer (blocks, HDL, observed) + FSM designer
 - [x] M7 Datapath visualizer + datapath designer
@@ -206,8 +206,15 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   and comparisons ≤ ≠ ≥. They reuse the existing IR (`ArithOp` gained & | ^ << >>, `CompareOp`
   gained <= >= !=; NOT/slice/bit-test are parsed into those ops), so simulator, Verilog and
   diagrams handle them. New sample program `bit-operations` passes the iverilog cross-check.
-  Not done: Scratch-style lists (memories) as blocks; advanced users can use HDL arrays or
-  the RAM support in HDL files instead (documented as a limitation).
+- DONE + tested (later in session 2): Scratch-style **lists** as memories. Blocks
+  `fabric_list_replace` / `fabric_list_item` / `fabric_list_length` (style `list_blocks`,
+  Blockly variable type `list`, sizes in `project.lists`); "Make a List" button + dialog
+  (`VariableDialog` with `list` mode); parser (`ListDecl`, `listField`), AST (`item` NumExpr,
+  `setItem` Stmt), lowering (target `{k:'item'}`, `FsmProgram.lists`), simulator
+  (`Registers.lists`, `listContents()`), Verilog (`reg [b-1:0] listN_name [0:len-1]` with
+  guarded 1-based read/write, initial-zero loop), descriptions, debugger signals (lists ≤ 32
+  items). Sample `lists` passes the iverilog cross-check; a real iCEBreaker build with a list
+  works; `e2e-hdl.mjs` step "lists" loads and runs a list program and checks the flyout.
 - DONE: docs. New `docs/HDL.md` (HDL files, board port contract, `CLK_HZ`, supported subset,
   simulator rules, debugger, FSM/datapath diagrams, designers, blocks → code); README feature
   list + new screenshots (`docs/images/debugger.png`, `fsm.png`, `datapath.png`,

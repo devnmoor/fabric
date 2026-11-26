@@ -13,6 +13,8 @@ export type NumExpr =
   | { k: 'arith'; op: ArithOp; a: NumExpr; b: NumExpr; blockId: string }
   | { k: 'random'; from: NumExpr; to: NumExpr; blockId: string }
   | { k: 'timer'; blockId: string }
+  /** Item of a list; `index` counts from 1 like Scratch. Out of range reads 0. */
+  | { k: 'item'; listIndex: number; index: NumExpr; blockId: string }
   // ---- produced by the compiler, never by the parser:
   /** Result of a multi-tick operation computed by an earlier state of the same script. */
   | { k: 'temp'; index: number; blockId?: string }
@@ -31,6 +33,7 @@ export type BoolExpr =
 export type Stmt =
   | { k: 'setVar'; varIndex: number; value: NumExpr; blockId: string }
   | { k: 'changeVar'; varIndex: number; by: NumExpr; blockId: string }
+  | { k: 'setItem'; listIndex: number; index: NumExpr; value: NumExpr; blockId: string }
   | { k: 'led'; index: number; mode: 'on' | 'off' | 'toggle'; blockId: string }
   | { k: 'ledSet'; index: number; value: BoolExpr; blockId: string }
   | { k: 'ledsShow'; value: NumExpr; blockId: string }
@@ -64,7 +67,15 @@ export interface Variable {
   bits: number;
 }
 
+export interface ListDecl {
+  id: string;
+  name: string;
+  length: number;
+  bits: number;
+}
+
 export interface Program {
   variables: Variable[];
+  lists: ListDecl[];
   scripts: Script[];
 }

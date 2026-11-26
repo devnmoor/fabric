@@ -69,6 +69,17 @@ export class BlocksEngine implements Engine {
         width: v.bits,
         group: 'Variables',
       })),
+      // List items (small lists only, to keep the debugger readable).
+      ...program.lists.flatMap((l, li) =>
+        l.length <= 32
+          ? Array.from({ length: l.length }, (_, i) => ({
+              id: `list${li}_${i + 1}`,
+              name: `${l.name} item ${i + 1}`,
+              width: l.bits,
+              group: 'Lists',
+            }))
+          : [],
+      ),
       ...program.scripts.map((s) => ({
         id: `script${s.number}`,
         name: `script ${s.number} state`,
@@ -109,6 +120,9 @@ export class BlocksEngine implements Engine {
       s.display.on ? s.display.value : null,
       s.timerMs,
       ...s.variables.map((v) => v.value),
+      ...this.sim
+        .listContents()
+        .flatMap((l, li) => (this.program.lists[li]!.length <= 32 ? l.items : [])),
       ...s.scriptStates,
     ];
   }

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  DEFAULT_LIST_LENGTH,
   DEFAULT_VARIABLE_BITS,
+  MAX_LIST_LENGTH,
   VARIABLE_BITS,
   variableRange,
   type VariableBits,
@@ -11,22 +13,26 @@ export function VariableDialog({
   existing,
   onCreate,
   onClose,
+  list = false,
 }: {
   existing: string[];
-  onCreate(name: string, bits: VariableBits): void;
+  onCreate(name: string, bits: VariableBits, length: number): void;
   onClose(): void;
+  /** Make a list (a memory) instead of a variable. */
+  list?: boolean;
 }) {
   const [name, setName] = useState('');
-  const [bits, setBits] = useState<VariableBits>(DEFAULT_VARIABLE_BITS);
+  const [bits, setBits] = useState<VariableBits>(list ? 8 : DEFAULT_VARIABLE_BITS);
+  const [length, setLength] = useState(DEFAULT_LIST_LENGTH);
   const trimmed = name.trim();
   const taken = existing.some((n) => n.toLowerCase() === trimmed.toLowerCase());
   return (
-    <Modal title="New variable" onClose={onClose}>
+    <Modal title={list ? 'New list' : 'New variable'} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (!trimmed || taken) return;
-          onCreate(trimmed, bits);
+          onCreate(trimmed, bits, Math.max(1, Math.min(MAX_LIST_LENGTH, length)));
         }}
       >
         <label className="field">
@@ -40,8 +46,25 @@ export function VariableDialog({
           />
         </label>
         {taken && <p className="field-error">There is already a variable with that name.</p>}
+        {list && (
+          <label className="field">
+            <span>Number of items (in hardware this is a memory with this many words)</span>
+            <input
+              className="input"
+              type="number"
+              min={1}
+              max={MAX_LIST_LENGTH}
+              value={length}
+              onChange={(e) => setLength(Number(e.target.value) || 1)}
+            />
+          </label>
+        )}
         <fieldset className="field">
-          <legend>Size (in hardware this is a register with this many bits)</legend>
+          <legend>
+            {list
+              ? 'Size of each item'
+              : 'Size (in hardware this is a register with this many bits)'}
+          </legend>
           <div className="bit-options">
             {VARIABLE_BITS.map((b) => (
               <label key={b} className={`bit-option ${bits === b ? 'selected' : ''}`}>
@@ -61,7 +84,9 @@ export function VariableDialog({
           </div>
         </fieldset>
         <p className="muted small">
-          Going past the biggest number wraps around to 0, just like real hardware.
+          {list
+            ? 'Items are numbered from 1, like in Scratch. Reading an item that doesn’t exist gives 0; writing one does nothing.'
+            : 'Going past the biggest number wraps around to 0, just like real hardware.'}
         </p>
         <div className="modal-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>

@@ -5,7 +5,17 @@
  *   npm run build && npm start
  *   CHROME_PATH=/path/to/chrome node scripts/e2e-hdl.mjs [http://localhost:3000]
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ProjectBuilder } from '../packages/core/dist/index.js';
+import {
+  forever,
+  itemOf,
+  replaceItem,
+  showOnLeds,
+  whenFlag,
+} from '../packages/core/dist/blocks/builder.js';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
@@ -209,6 +219,35 @@ try {
     if (lit === 0) throw new Error('the total should be shown on the LEDs');
     await waitText('.dp-designer', '', 1000);
     await shot('16-datapath-designer');
+  });
+
+  await step('lists: a block program with a list (a memory) loads and runs', async () => {
+    const p = new ProjectBuilder();
+    const notes = p.list('notes', 4, 8);
+    p.script(whenFlag(), replaceItem(notes, 2, 5), forever(showOnLeds(itemOf(notes, 2))));
+    const file = join(tmpdir(), 'lists.fabric.json');
+    writeFileSync(file, JSON.stringify({ fabric: 1, title: 'Lists', project: p.build() }));
+    await page.goto(`${base}/editor`, { waitUntil: 'networkidle0' });
+    const input = await page.$('input[type=file][accept=".json,application/json"]');
+    await input.uploadFile(file);
+    await clickText('.modal button', 'Replace');
+    await page.waitForFunction(() => document.querySelector('.top-picker select')?.value === '');
+    await page.click('.flag-button');
+    await sleep(200);
+    if (!(await ledOn(0)) || (await ledOn(1)) || !(await ledOn(2)))
+      throw new Error('LEDs should show 5 (item 2 of the list)');
+    const box = await page.evaluate(() => {
+      const el = [...document.querySelectorAll('.blocklyToolbox *')].find(
+        (e) => e.textContent?.trim() === 'Variables' && e.children.length === 0,
+      );
+      const r = el?.getBoundingClientRect();
+      return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+    });
+    if (!box) throw new Error('no Variables category');
+    await page.mouse.click(box.x, box.y);
+    await waitText('.blocklyFlyout', 'Make a List', 5000);
+    await waitText('.blocklyFlyout', 'notes: 4 items', 5000);
+    await shot('17-lists');
   });
 
   await step('no console errors', async () => {

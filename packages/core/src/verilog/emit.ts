@@ -65,6 +65,13 @@ class Emitter {
         return `${this.varIdent(e.varIndex)}_w`;
       case 'timer':
         return 'timer_ms';
+      case 'item': {
+        const list = this.p.lists[e.listIndex]!;
+        const i = this.num(e.index);
+        const word = `${list.ident}[(${i}) - 32'd1]`;
+        const value = list.bits === 32 ? word : `{${32 - list.bits}'d0, ${word}}`;
+        return `(((${i}) >= 32'd1 && (${i}) <= ${lit(32, list.length)}) ? ${value} : 32'd0)`;
+      }
       case 'temp':
         return `s${this.script}_t${e.index}`;
       case 'randConst': {
@@ -183,7 +190,15 @@ class Emitter {
     const w = this.w;
 
     // Pre-compute every register write so helper wires are known before the body is printed.
-    type Pending = { target: Target; cond: string; rhs: string; comment: string; blockId: string };
+    type Pending = {
+      target: Target;
+      cond: string;
+      rhs: string;
+      /** Rendered item number (list writes). */
+      index?: string;
+      comment: string;
+      blockId: string;
+    };
     const writes: Pending[] = [];
     const showWires = new Map<string, string>();
     const scriptBodies = new Map<number, { text: string; blockId?: string }[]>();
@@ -197,6 +212,7 @@ class Emitter {
             target: write.target,
             cond: this.stateIs(script, state),
             rhs: this.writeValue(write, showWires, script, state),
+            ...(write.target.k === 'item' ? { index: this.num(write.target.index) } : {}),
             comment: `Script ${script.number}: ${state.label}`,
             blockId: state.blockId,
           });
@@ -275,6 +291,14 @@ class Emitter {
       w.line(`  reg [${v.bits - 1}:0] ${id} = ${lit(v.bits, 0)};`);
       w.line(`  wire [31:0] ${id}_w = ${v.bits === 32 ? id : `{${32 - v.bits}'d0, ${id}}`};`);
     });
+    p.lists.forEach((l) => {
+      w.section(`List "${safeText(l.name)}" (${l.length} items × ${l.bits} bits): a memory`);
+      w.line(`  reg [${l.bits - 1}:0] ${l.ident} [0:${l.length - 1}];`);
+      w.line(`  integer ${l.ident}_i;`);
+      w.line(
+        `  initial for (${l.ident}_i = 0; ${l.ident}_i < ${l.length}; ${l.ident}_i = ${l.ident}_i + 1) ${l.ident}[${l.ident}_i] = ${lit(l.bits, 0)};`,
+      );
+    });
     w.section('LEDs and display');
     w.line(`  reg ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `led${i} = 1'b0`).join(', ')};`);
     w.line('  assign led = {led7, led6, led5, led4, led3, led2, led1, led0};');
@@ -321,6 +345,18 @@ class Emitter {
       if (varWrites.length === 0) return;
       w.section(`Variable "${safeText(v.name)}" logic (later scripts win)`);
       this.registerBlock(varWrites, v.ident);
+    });
+    p.lists.forEach((l, index) => {
+      const listWrites = writes.filter((x) => x.target.k === 'item' && x.target.list === index);
+      if (listWrites.length === 0) return;
+      w.section(`List "${safeText(l.name)}" writes (items 1..${l.length}; later scripts win)`);
+      w.line('  always @(posedge clk) begin');
+      for (const x of listWrites)
+        w.line(
+          `    if (${x.cond} && (${x.index}) >= 32'd1 && (${x.index}) <= ${lit(32, l.length)}) ${l.ident}[(${x.index}) - 32'd1] <= ${x.rhs};  // ${x.comment}`,
+          x.blockId,
+        );
+      w.line('  end');
     });
     const ledWrites = writes.filter((x) => x.target.k === 'led');
     const displayWrites = writes.filter(

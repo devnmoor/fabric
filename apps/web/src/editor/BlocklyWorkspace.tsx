@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import {
+  listToolboxBlocks,
   TOOLBOX,
   VARIABLES_CATEGORY_CALLBACK,
   variableRange,
@@ -13,7 +14,7 @@ export interface WorkspaceHandle {
   /** Replaces everything in the workspace. */
   load(json: SerializedWorkspace): void;
   save(): SerializedWorkspace;
-  createVariable(name: string): string | null;
+  createVariable(name: string, type?: string): string | null;
   variableNames(): string[];
   /** Makes these blocks glow (the blocks each script is running). */
   highlight(blockIds: (string | null)[]): void;
@@ -30,12 +31,16 @@ interface Props {
   onChange(json: SerializedWorkspace): void;
   onSelect(blockId: string | null): void;
   onCreateVariableClicked(): void;
+  onCreateListClicked?(): void;
+  /** Length and item size of each list, for the flyout labels. */
+  lists?: Record<string, { length: number; bits: number }>;
   /** Right-click → "Add breakpoint" on a block. */
   onToggleBreakpoint?(blockId: string): void;
   ref?: Ref<WorkspaceHandle>;
 }
 
 const CREATE_VARIABLE = 'FABRIC_CREATE_VARIABLE';
+const CREATE_LIST = 'FABRIC_CREATE_LIST';
 
 /** The editor that currently handles "Add breakpoint" (Blockly's context menu is global). */
 let breakpointHandler: { has(id: string): boolean; toggle(id: string): void } | null = null;
@@ -66,13 +71,29 @@ export function BlocklyWorkspace({
   onChange,
   onSelect,
   onCreateVariableClicked,
+  onCreateListClicked,
+  lists,
   onToggleBreakpoint,
   ref,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const ws = useRef<Blockly.WorkspaceSvg | null>(null);
-  const callbacks = useRef({ onChange, onSelect, onCreateVariableClicked, variableBits });
-  callbacks.current = { onChange, onSelect, onCreateVariableClicked, variableBits };
+  const callbacks = useRef({
+    onChange,
+    onSelect,
+    onCreateVariableClicked,
+    onCreateListClicked,
+    variableBits,
+    lists,
+  });
+  callbacks.current = {
+    onChange,
+    onSelect,
+    onCreateVariableClicked,
+    onCreateListClicked,
+    variableBits,
+    lists,
+  };
   const breakpoints = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
     breakpointHandler = {
@@ -112,8 +133,11 @@ export function BlocklyWorkspace({
     workspace.registerButtonCallback(CREATE_VARIABLE, () =>
       callbacks.current.onCreateVariableClicked(),
     );
+    workspace.registerButtonCallback(CREATE_LIST, () => callbacks.current.onCreateListClicked?.());
     workspace.registerToolboxCategoryCallback(VARIABLES_CATEGORY_CALLBACK, (w) => {
-      const vars = w.getVariableMap().getAllVariables();
+      const all = w.getVariableMap().getAllVariables();
+      const vars = all.filter((v) => v.getType() !== 'list');
+      const listVars = all.filter((v) => v.getType() === 'list');
       const items: Blockly.utils.toolbox.FlyoutItemInfoArray = [
         { kind: 'button', text: 'Make a Variable', callbackkey: CREATE_VARIABLE },
       ];
@@ -127,6 +151,18 @@ export function BlocklyWorkspace({
           ...(variableToolboxBlocks(
             v.getId(),
           ) as unknown as Blockly.utils.toolbox.FlyoutItemInfoArray),
+        );
+      }
+      if (callbacks.current.onCreateListClicked)
+        items.push({ kind: 'button', text: 'Make a List', callbackkey: CREATE_LIST });
+      for (const l of listVars) {
+        const spec = callbacks.current.lists?.[l.getId()] ?? { length: 16, bits: 16 };
+        items.push({
+          kind: 'label',
+          text: `${l.getName()}: ${spec.length} items × ${spec.bits} bits (a memory)`,
+        });
+        items.push(
+          ...(listToolboxBlocks(l.getId()) as unknown as Blockly.utils.toolbox.FlyoutItemInfoArray),
         );
       }
       return items;
@@ -180,12 +216,12 @@ export function BlocklyWorkspace({
       save() {
         return Blockly.serialization.workspaces.save(ws.current!) as SerializedWorkspace;
       },
-      createVariable(name) {
+      createVariable(name, type = '') {
         const w = ws.current;
         if (!w) return null;
         const map = w.getVariableMap();
-        if (map.getVariable(name)) return null;
-        const v = map.createVariable(name);
+        if (map.getVariable(name, type)) return null;
+        const v = map.createVariable(name, type);
         w.refreshToolboxSelection();
         return v.getId();
       },

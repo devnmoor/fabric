@@ -14,7 +14,9 @@ export type Target =
   | { k: 'display' }
   | { k: 'displayOn' }
   | { k: 'timerReset' }
-  | { k: 'message'; index: number };
+  | { k: 'message'; index: number }
+  /** One item of a list; `index` counts from 1 (out of range = no write). */
+  | { k: 'item'; list: number; index: NumExpr };
 
 export type WriteValue =
   | { k: 'const'; value: number }
@@ -87,6 +89,14 @@ export interface FsmVariable {
   ident: string;
 }
 
+export interface FsmList {
+  name: string;
+  length: number;
+  bits: number;
+  /** Safe Verilog identifier. */
+  ident: string;
+}
+
 export interface FsmUses {
   buttons: boolean[];
   switches: boolean[];
@@ -103,6 +113,7 @@ export interface FsmProgram {
   /** Ticks per millisecond for the timer. */
   cyclesPerMs: number;
   variables: FsmVariable[];
+  lists: FsmList[];
   messages: string[];
   scripts: FsmScript[];
   uses: FsmUses;

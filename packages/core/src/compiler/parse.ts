@@ -1,6 +1,11 @@
 import { BLOCK, BOARD_IO } from '../blocks/definitions.js';
-import { DEFAULT_VARIABLE_BITS, type FabricProject, type SerializedBlock } from '../project.js';
-import type { BoolExpr, NumExpr, Program, Script, Stmt, Variable } from './ast.js';
+import {
+  DEFAULT_LIST_LENGTH,
+  DEFAULT_VARIABLE_BITS,
+  type FabricProject,
+  type SerializedBlock,
+} from '../project.js';
+import type { BoolExpr, ListDecl, NumExpr, Program, Script, Stmt, Variable } from './ast.js';
 import type { DiagnosticBag } from './diagnostics.js';
 
 const HAT_TYPES = new Set<string>([BLOCK.whenFlag, BLOCK.whenButton, BLOCK.whenReceive]);
@@ -24,6 +29,7 @@ const STATEMENT_TYPES = new Set<string>([
   BLOCK.resetTimer,
   BLOCK.varSet,
   BLOCK.varChange,
+  BLOCK.listReplace,
 ]);
 
 /** Maximum nesting depth of blocks; protects the compiler from pathological input. */
@@ -39,13 +45,32 @@ function isEnabled(block: SerializedBlock): boolean {
 
 class Parser {
   private readonly varIndexById = new Map<string, number>();
+  private readonly listIndexById = new Map<string, number>();
   private blockCount = 0;
 
   constructor(
     private readonly diags: DiagnosticBag,
     readonly variables: Variable[],
+    readonly lists: ListDecl[] = [],
   ) {
     variables.forEach((v, i) => this.varIndexById.set(v.id, i));
+    lists.forEach((l, i) => this.listIndexById.set(l.id, i));
+  }
+
+  private listField(block: SerializedBlock): number {
+    const raw = this.field(block, 'LIST');
+    const id =
+      typeof raw === 'object' && raw !== null && 'id' in raw
+        ? String((raw as { id: unknown }).id)
+        : typeof raw === 'string'
+          ? raw
+          : '';
+    const index = this.listIndexById.get(id);
+    if (index === undefined) {
+      this.diags.error('unknown-list', 'This block uses a list that does not exist.', block.id);
+      return -1;
+    }
+    return index;
   }
 
   private count(block: SerializedBlock): void {
@@ -241,6 +266,17 @@ class Parser {
         };
       case BLOCK.timer:
         return { k: 'timer', blockId: id };
+      case BLOCK.listItem: {
+        const listIndex = this.listField(block);
+        const index = this.num(block, 'INDEX', depth);
+        return listIndex < 0
+          ? { k: 'num', value: 0, blockId: id }
+          : { k: 'item', listIndex, index, blockId: id };
+      }
+      case BLOCK.listLength: {
+        const listIndex = this.listField(block);
+        return { k: 'num', value: listIndex < 0 ? 0 : this.lists[listIndex]!.length, blockId: id };
+      }
       default:
         this.diags.error('wrong-block-shape', 'This block does not give a number here.', id);
         return { k: 'num', value: 0, blockId: id };
@@ -371,6 +407,12 @@ class Parser {
         const varIndex = this.varField(block);
         const by = this.num(block, 'VALUE', depth);
         return varIndex < 0 ? null : { k: 'changeVar', varIndex, by, blockId: id };
+      }
+      case BLOCK.listReplace: {
+        const listIndex = this.listField(block);
+        const index = this.num(block, 'INDEX', depth);
+        const value = this.num(block, 'VALUE', depth);
+        return listIndex < 0 ? null : { k: 'setItem', listIndex, index, value, blockId: id };
       }
       case BLOCK.ledOnOff:
         return {
@@ -526,12 +568,23 @@ class Parser {
 
 /** Parses a project's Blockly workspace into a {@link Program}, reporting problems to `diags`. */
 export function parseProgram(project: FabricProject, diags: DiagnosticBag): Program {
-  const variables: Variable[] = (project.workspace.variables ?? []).map((v) => ({
-    id: v.id,
-    name: v.name,
-    bits: project.variableBits[v.id] ?? DEFAULT_VARIABLE_BITS,
-  }));
-  const parser = new Parser(diags, variables);
+  const all = project.workspace.variables ?? [];
+  const variables: Variable[] = all
+    .filter((v) => v.type !== 'list')
+    .map((v) => ({
+      id: v.id,
+      name: v.name,
+      bits: project.variableBits[v.id] ?? DEFAULT_VARIABLE_BITS,
+    }));
+  const lists: ListDecl[] = all
+    .filter((v) => v.type === 'list')
+    .map((v) => ({
+      id: v.id,
+      name: v.name,
+      length: project.lists[v.id]?.length ?? DEFAULT_LIST_LENGTH,
+      bits: project.lists[v.id]?.bits ?? DEFAULT_VARIABLE_BITS,
+    }));
+  const parser = new Parser(diags, variables, lists);
   const scripts: Script[] = [];
   for (const top of project.workspace.blocks?.blocks ?? []) {
     if (!isEnabled(top)) continue;
@@ -549,5 +602,5 @@ export function parseProgram(project: FabricProject, diags: DiagnosticBag): Prog
   // Scripts run in screen order (top to bottom, then left to right). When two scripts
   // change the same thing on the same clock tick, the later one wins.
   scripts.sort((a, b) => a.y - b.y || a.x - b.x);
-  return { variables, scripts };
+  return { variables, lists, scripts };
 }

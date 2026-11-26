@@ -8,6 +8,9 @@ import {
   bitOr,
   bitsOf,
   bitXor,
+  itemOf,
+  lengthOf,
+  replaceItem,
   ge,
   le,
   ne,
@@ -231,6 +234,34 @@ export function samplePrograms(): SampleProgram[] {
       ),
     );
     list.push({ name: 'bit-operations', project: p.build(), ticks: 400, stimulus: [] });
+  }
+
+  {
+    // Lists: a memory written and read by two scripts, with out-of-range items.
+    const p = new ProjectBuilder();
+    const notes = p.list('notes', 8, 8);
+    const i = p.variable('i', 8);
+    const sum = p.variable('sum', 16);
+    p.script(
+      whenFlag(),
+      setVar(i, 0),
+      forever(
+        changeVar(i, 1),
+        replaceItem(notes, variable(i), multiply(variable(i), 3)),
+        replaceItem(notes, add(lengthOf(notes), 1), 99),
+        showOnLeds(itemOf(notes, subtract(variable(i), 2))),
+        ifThen(gt(variable(i), 10), setVar(i, 0)),
+      ),
+    );
+    p.script(
+      whenFlag(),
+      forever(
+        setVar(sum, add(itemOf(notes, 1), itemOf(notes, 8))),
+        showOnDisplay(add(variable(sum), itemOf(notes, 0))),
+        wait(0.003),
+      ),
+    );
+    list.push({ name: 'lists', project: p.build(), ticks: 300, stimulus: [] });
   }
 
   return list;

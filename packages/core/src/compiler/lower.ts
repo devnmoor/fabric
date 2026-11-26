@@ -135,6 +135,8 @@ class ScriptLowerer {
         }
         return this.seq('rand', a, b, e.blockId, out);
       }
+      case 'item':
+        return { ...e, index: this.hoistNum(e.index, out) };
       default:
         return e;
     }
@@ -206,6 +208,23 @@ class ScriptLowerer {
         return this.act(
           stmt,
           [{ target: { k: 'var', index: stmt.varIndex }, value: { k: 'num', expr: value } }],
+          cont,
+          ops,
+        );
+      }
+      case 'setItem': {
+        this.lowering.noteNum(stmt.index);
+        this.lowering.noteNum(stmt.value);
+        const index = this.hoistNum(stmt.index, ops);
+        const value = this.hoistNum(stmt.value, ops);
+        return this.act(
+          stmt,
+          [
+            {
+              target: { k: 'item', list: stmt.listIndex, index },
+              value: { k: 'num', expr: value },
+            },
+          ],
           cont,
           ops,
         );
@@ -473,6 +492,9 @@ class Lowering {
       case 'timer':
         this.uses.timer = true;
         break;
+      case 'item':
+        this.noteNum(e.index);
+        break;
       default:
         break;
     }
@@ -657,6 +679,12 @@ export function lowerProgram(
     debounceCycles: Math.max(1, Math.round(DEBOUNCE_SECONDS * clockHz)),
     cyclesPerMs: Math.max(1, Math.round(clockHz / 1000)),
     variables,
+    lists: program.lists.map((l, i) => ({
+      name: l.name,
+      length: l.length,
+      bits: l.bits,
+      ident: verilogIdent(l.name, i).replace(/^var/, 'list'),
+    })),
     messages: lowering.messages,
     scripts,
     uses: lowering.uses,

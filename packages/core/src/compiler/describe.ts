@@ -33,6 +33,8 @@ export function describeNum(e: NumExpr, vars: Variable[]): string {
       return `(pick random ${describeNum(e.from, vars)} to ${describeNum(e.to, vars)})`;
     case 'timer':
       return 'timer';
+    case 'item':
+      return `(item ${describeNum(e.index, vars)} of list ${e.listIndex + 1})`;
     case 'temp':
       return `t${e.index}`;
     case 'randConst':
@@ -67,6 +69,8 @@ export function describeStmt(s: Stmt, vars: Variable[]): string {
       return `set ${v(s.varIndex)} to ${describeNum(s.value, vars)}`;
     case 'changeVar':
       return `change ${v(s.varIndex)} by ${describeNum(s.by, vars)}`;
+    case 'setItem':
+      return `replace item ${describeNum(s.index, vars)} of list ${s.listIndex + 1} with ${describeNum(s.value, vars)}`;
     case 'led':
       return s.mode === 'toggle' ? `toggle LED ${s.index}` : `turn LED ${s.index} ${s.mode}`;
     case 'ledSet':

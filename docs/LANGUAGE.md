@@ -123,6 +123,22 @@ with a size you choose: 1, 2, 4, 8, 16 (default) or 32 bits. A 4-bit variable ho
 | `set [var] to ( )`    | Stores a value    |
 | `change [var] by ( )` | Adds to it        |
 
+## Lists
+
+**Make a List** in the Variables category creates a Scratch-style list. You choose how many
+items it has (1–1024) and how big each item is. In hardware a list is a **memory**: an array of
+registers (or block RAM) that one block can read or write per tick.
+
+| Block                                 | What it does                                         |
+| ------------------------------------- | ---------------------------------------------------- |
+| `replace item ( ) of [list] with ( )` | Writes one item (item 1 is the first, as in Scratch) |
+| `(item ( ) of [list])`                | Reads one item; an item that doesn't exist reads 0   |
+| `(length of [list])`                  | The number of items (fixed when you make the list)   |
+
+Writing an item that doesn't exist does nothing. If two scripts write the same item in the same
+tick, the later script wins, like variables. In the Verilog a list is
+`reg [bits-1:0] list [0:length-1]` with a guarded read and write.
+
 ## Problems and warnings
 
 The Problems tab lists anything Fabric can't turn into hardware, and the block itself gets a
@@ -140,7 +156,6 @@ warning marker. Common ones:
 
 A project can also contain SystemVerilog and Verilog files, and drawn state machines and
 datapaths, and any of them can run on the board instead of the blocks. See [HDL.md](HDL.md).
-Scratch-style lists are not available as blocks yet; use an array in an HDL file for memories.
 
 ## Project files
 

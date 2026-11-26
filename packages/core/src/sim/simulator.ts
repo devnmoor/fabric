@@ -37,6 +37,7 @@ interface ScriptState {
 /** Everything that is stored in flip-flops. Copied each tick to compute the next state. */
 interface Registers {
   vars: number[];
+  lists: number[][];
   leds: number[];
   display: number;
   displayOn: number;
@@ -68,6 +69,7 @@ function conditioner(): InputConditioner {
 function cloneRegs(r: Registers): Registers {
   return {
     vars: r.vars.slice(),
+    lists: r.lists.map((l) => l.slice()),
     leds: r.leds.slice(),
     display: r.display,
     displayOn: r.displayOn,
@@ -116,6 +118,7 @@ export class Simulator {
     const p = this.program;
     return {
       vars: p.variables.map(() => 0),
+      lists: (p.lists ?? []).map((l) => new Array<number>(l.length).fill(0)),
       leds: [0, 0, 0, 0, 0, 0, 0, 0],
       display: 0,
       displayOn: 0,
@@ -178,6 +181,11 @@ export class Simulator {
         return r.vars[e.varIndex] ?? 0;
       case 'timer':
         return r.timerMs;
+      case 'item': {
+        const list = r.lists[e.listIndex];
+        const i = this.num(e.index, r, script) - 1;
+        return list && i >= 0 && i < list.length ? list[i]! : 0;
+      }
       case 'arith': {
         const a = this.num(e.a, r, script);
         const b = this.num(e.b, r, script);
@@ -292,7 +300,19 @@ export class Simulator {
       case 'message':
         next.messages[t.index] = 1;
         break;
+      case 'item': {
+        const list = next.lists[t.list];
+        const i = this.num(t.index, cur, script) - 1;
+        if (list && i >= 0 && i < list.length)
+          list[i] = maskBits(value, this.program.lists[t.list]?.bits ?? 32);
+        break;
+      }
     }
+  }
+
+  /** Contents of every list (for the debugger and tests). */
+  listContents(): { name: string; items: number[] }[] {
+    return this.program.lists.map((l, i) => ({ name: l.name, items: this.regs.lists[i]!.slice() }));
   }
 
   private stepInput(c: InputConditioner, n: InputConditioner): void {

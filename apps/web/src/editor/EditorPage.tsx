@@ -170,7 +170,7 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
   );
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(mode.kind === 'tutorial' ? 'tutorial' : 'problems');
-  const [varDialog, setVarDialog] = useState(false);
+  const [varDialog, setVarDialog] = useState<false | 'variable' | 'list'>(false);
   const [doc, setDoc] = useState<Doc>(() =>
     initial.project.top.kind === 'hdl' && initial.project.files[0]
       ? `file:${initial.project.files[0].name}`
@@ -195,7 +195,8 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
       const variableBits = Object.fromEntries(
         Object.entries(p.variableBits).filter(([id]) => ids.has(id)),
       );
-      return { ...p, workspace, variableBits };
+      const lists = Object.fromEntries(Object.entries(p.lists).filter(([id]) => ids.has(id)));
+      return { ...p, workspace, variableBits, lists };
     });
   }, []);
 
@@ -378,11 +379,16 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
   }, [status]);
 
   // ------------------------------------------------------------------ actions
-  function createVariable(name: string, bits: VariableBits) {
-    const id = ws.current?.createVariable(name);
+  function createVariable(name: string, bits: VariableBits, length: number) {
+    const list = varDialog === 'list';
+    const id = ws.current?.createVariable(name, list ? 'list' : '');
     setVarDialog(false);
     if (!id) return;
-    setProject((p) => ({ ...p, variableBits: { ...p.variableBits, [id]: bits } }));
+    setProject((p) =>
+      list
+        ? { ...p, lists: { ...p.lists, [id]: { length, bits } } }
+        : { ...p, variableBits: { ...p.variableBits, [id]: bits } },
+    );
   }
 
   function setBoard(board: BoardId) {
@@ -927,7 +933,9 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
               variableBits={project.variableBits}
               onChange={onWorkspaceChange}
               onSelect={setSelected}
-              onCreateVariableClicked={() => setVarDialog(true)}
+              onCreateVariableClicked={() => setVarDialog('variable')}
+              onCreateListClicked={() => setVarDialog('list')}
+              lists={project.lists}
               onToggleBreakpoint={sim.debug.toggleBlockBreakpoint}
             />
           </div>
@@ -1123,6 +1131,7 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
         <VariableDialog
           existing={ws.current?.variableNames() ?? []}
           onCreate={createVariable}
+          list={varDialog === 'list'}
           onClose={() => setVarDialog(false)}
         />
       )}

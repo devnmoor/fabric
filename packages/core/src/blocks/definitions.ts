@@ -66,6 +66,10 @@ export const BLOCK = {
   varGet: 'fabric_var_get',
   varSet: 'fabric_var_set',
   varChange: 'fabric_var_change',
+  // Lists (memories)
+  listReplace: 'fabric_list_replace',
+  listItem: 'fabric_list_item',
+  listLength: 'fabric_list_length',
 } as const;
 
 export type BlockType = (typeof BLOCK)[keyof typeof BLOCK];
@@ -108,8 +112,16 @@ export const BLOCK_STYLES: Record<
       colourSecondary: c.secondary,
       colourTertiary: c.tertiary,
     };
-    const entries: [string, typeof base & { hat?: string }][] = [[`${id}_blocks`, base]];
+    const entries: [
+      string,
+      { colourPrimary: string; colourSecondary: string; colourTertiary: string; hat?: string },
+    ][] = [[`${id}_blocks`, base]];
     if (id === 'events') entries.push(['events_hat', { ...base, hat: 'cap' }]);
+    if (id === 'variables')
+      entries.push([
+        'list_blocks',
+        { colourPrimary: '#FF661A', colourSecondary: '#FF5500', colourTertiary: '#E64D00' },
+      ]);
     return entries;
   }),
 );
@@ -416,6 +428,57 @@ export const BLOCK_DEFINITIONS: BlockJson[] = [
     { type: 'field_variable', name: 'VAR', variable: null },
     num('VALUE'),
   ]),
+  {
+    ...stack(BLOCK.listReplace, 'list_blocks', 'replace item %1 of %2 with %3', [
+      num('INDEX'),
+      {
+        type: 'field_variable',
+        name: 'LIST',
+        variable: null,
+        variableTypes: ['list'],
+        defaultType: 'list',
+      },
+      num('VALUE'),
+    ]),
+    tooltip: 'Writes one item of the list (item 1 is the first). In hardware, a list is a memory.',
+  },
+  {
+    ...reporter(
+      BLOCK.listItem,
+      'list_blocks',
+      'item %1 of %2',
+      [
+        num('INDEX'),
+        {
+          type: 'field_variable',
+          name: 'LIST',
+          variable: null,
+          variableTypes: ['list'],
+          defaultType: 'list',
+        },
+      ],
+      'Number',
+    ),
+    tooltip: 'Reads one item of the list (item 1 is the first). Items outside the list read as 0.',
+  },
+  {
+    ...reporter(
+      BLOCK.listLength,
+      'list_blocks',
+      'length of %1',
+      [
+        {
+          type: 'field_variable',
+          name: 'LIST',
+          variable: null,
+          variableTypes: ['list'],
+          defaultType: 'list',
+        },
+      ],
+      'Number',
+    ),
+    tooltip: 'How many items the list has (fixed when you make it).',
+  },
 ];
 
 const shadowNum = (value: number) => ({ shadow: { type: BLOCK.number, fields: { NUM: value } } });
@@ -528,6 +591,25 @@ export const TOOLBOX = {
 } as const;
 
 /** Toolbox entries shown in the Variables category for a given variable. */
+/** Flyout blocks for one list (shown in the Variables category). */
+export function listToolboxBlocks(listId: string) {
+  return [
+    {
+      kind: 'block',
+      type: BLOCK.listReplace,
+      fields: { LIST: { id: listId } },
+      inputs: { INDEX: shadowNum(1), VALUE: shadowNum(0) },
+    },
+    {
+      kind: 'block',
+      type: BLOCK.listItem,
+      fields: { LIST: { id: listId } },
+      inputs: { INDEX: shadowNum(1) },
+    },
+    { kind: 'block', type: BLOCK.listLength, fields: { LIST: { id: listId } } },
+  ];
+}
+
 export function variableToolboxBlocks(varId: string) {
   return [
     {

@@ -181,6 +181,20 @@ export const bitOf = (bit: NumArg, a: NumArg): BlockSpec => ({
   type: BLOCK.bitOf,
   inputs: inputs({ BIT: numInput(bit), A: numInput(a) }),
 });
+export const replaceItem = (listId: string, index: NumArg, value: NumArg): BlockSpec => ({
+  type: BLOCK.listReplace,
+  fields: { LIST: { id: listId } },
+  inputs: inputs({ INDEX: numInput(index), VALUE: numInput(value) }),
+});
+export const itemOf = (listId: string, index: NumArg): BlockSpec => ({
+  type: BLOCK.listItem,
+  fields: { LIST: { id: listId } },
+  inputs: inputs({ INDEX: numInput(index) }),
+});
+export const lengthOf = (listId: string): BlockSpec => ({
+  type: BLOCK.listLength,
+  fields: { LIST: { id: listId } },
+});
 export const and = (a: BlockSpec, b: BlockSpec): BlockSpec => ({
   type: BLOCK.and,
   inputs: inputs({ A: { block: a }, B: { block: b } }),
@@ -239,6 +253,7 @@ function withIds(block: BlockSpec, prefix: string, counter: { n: number }): Seri
 export class ProjectBuilder {
   private readonly scripts: BlockSpec[] = [];
   private readonly variables: { id: string; name: string; bits: VariableBits }[] = [];
+  private readonly lists: { id: string; name: string; length: number; bits: VariableBits }[] = [];
 
   constructor(private readonly board: BoardId = DEFAULT_BOARD) {}
 
@@ -246,6 +261,13 @@ export class ProjectBuilder {
   variable(name: string, bits: VariableBits = DEFAULT_VARIABLE_BITS): string {
     const id = `var-${name.replace(/\W+/g, '-').toLowerCase()}-${this.variables.length + 1}`;
     this.variables.push({ id, name, bits });
+    return id;
+  }
+
+  /** Declares a list (a memory) and returns its id. */
+  list(name: string, length: number, bits: VariableBits = DEFAULT_VARIABLE_BITS): string {
+    const id = `list-${name.replace(/\W+/g, '-').toLowerCase()}-${this.lists.length + 1}`;
+    this.lists.push({ id, name, length, bits });
     return id;
   }
 
@@ -263,10 +285,13 @@ export class ProjectBuilder {
       version: 2,
       workspace: {
         blocks: { languageVersion: 0, blocks: this.scripts.map((s) => withIds(s, 'b', counter)) },
-        variables: this.variables.map(({ id, name }) => ({ id, name })),
+        variables: [
+          ...this.variables.map(({ id, name }) => ({ id, name })),
+          ...this.lists.map(({ id, name }) => ({ id, name, type: 'list' })),
+        ],
       },
       variableBits: Object.fromEntries(this.variables.map((v) => [v.id, v.bits])),
-      lists: {},
+      lists: Object.fromEntries(this.lists.map((l) => [l.id, { length: l.length, bits: l.bits }])),
       board: this.board,
       top: { kind: 'blocks' },
       files: [],

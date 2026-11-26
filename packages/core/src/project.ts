@@ -137,6 +137,8 @@ export const MAX_VARIABLES = 200;
 export const MAX_FILES = 30;
 export const MAX_FILE_BYTES = 200 * 1024;
 export const MAX_LIST_LENGTH = 1024;
+/** Items in a new list. */
+export const DEFAULT_LIST_LENGTH = 16;
 /** File names: letters, digits, `_` and `-`, ending in `.sv` or `.v`. */
 export const HDL_FILE_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,63}\.(sv|v)$/;
 /** SystemVerilog identifiers we accept for modules, ports and states. */
