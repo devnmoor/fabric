@@ -135,7 +135,7 @@ export function DatapathPanel({
     if (sim.kind === 'hdl') onOpenLine(n.src.file, n.src.line);
     else if (generated) {
       for (const [blockId, lines] of Object.entries(generated.blockLines))
-        if (lines.includes(n.src.line - 1)) return onSelectBlock(blockId);
+        if (lines.includes(n.src.line)) return onSelectBlock(blockId);
     }
   };
 

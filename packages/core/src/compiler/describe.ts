@@ -15,7 +15,18 @@ export function describeNum(e: NumExpr, vars: Variable[]): string {
     case 'var':
       return safeText(vars[e.varIndex]?.name ?? '?');
     case 'arith': {
-      const op = { '+': '+', '-': '-', '*': '*', '/': '/', '%': 'mod' }[e.op];
+      const op = {
+        '+': '+',
+        '-': '-',
+        '*': '*',
+        '/': '/',
+        '%': 'mod',
+        '&': 'AND',
+        '|': 'OR',
+        '^': 'XOR',
+        '<<': '<<',
+        '>>': '>>',
+      }[e.op];
       return `(${describeNum(e.a, vars)} ${op} ${describeNum(e.b, vars)})`;
     }
     case 'random':

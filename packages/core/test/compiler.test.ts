@@ -31,7 +31,9 @@ describe('compiler', () => {
     const defined = new Set(BLOCK_DEFINITIONS.map((b) => b.type));
     for (const type of Object.values(BLOCK)) expect(defined.has(type)).toBe(true);
     const toolboxTypes = TOOLBOX.contents.flatMap((c) =>
-      'contents' in c ? c.contents.map((b) => b.type as string) : [],
+      'contents' in c
+        ? c.contents.filter((b) => b.kind === 'block').map((b) => b.type as string)
+        : [],
     );
     for (const type of toolboxTypes) expect(defined.has(type)).toBe(true);
   });

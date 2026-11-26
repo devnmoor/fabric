@@ -77,6 +77,16 @@ class Parser {
     return n;
   }
 
+  /** A bit position typed into a block (0–31). */
+  private bitField(block: SerializedBlock, name: string): number {
+    const n = Number(this.field(block, name) || 0);
+    if (!Number.isInteger(n) || n < 0 || n > 31) {
+      this.diags.error('bad-bit', 'Bit positions go from 0 to 31.', block.id);
+      return 0;
+    }
+    return n;
+  }
+
   private varField(block: SerializedBlock): number {
     const raw = this.field(block, 'VAR');
     const id =
@@ -152,11 +162,54 @@ class Parser {
           ? { k: 'num', value: 0, blockId: id }
           : { k: 'var', varIndex, blockId: id };
       }
+      case BLOCK.bitNot:
+        // ~a is a ^ all-ones; the result is cut to the variable's size when stored.
+        return {
+          k: 'arith',
+          op: '^',
+          a: this.num(block, 'A', depth),
+          b: { k: 'num', value: 0xffffffff },
+          blockId: id,
+        };
+      case BLOCK.bitsOf: {
+        const hi = this.bitField(block, 'HI');
+        const lo = this.bitField(block, 'LO');
+        if (hi < lo)
+          this.diags.error(
+            'bit-range',
+            'The first bit must be at least the second (e.g. bits 7 to 4).',
+            id,
+          );
+        const width = Math.max(1, hi - lo + 1);
+        const shifted: NumExpr =
+          lo === 0
+            ? this.num(block, 'A', depth)
+            : {
+                k: 'arith',
+                op: '>>',
+                a: this.num(block, 'A', depth),
+                b: { k: 'num', value: lo },
+                blockId: id,
+              };
+        if (width >= 32) return shifted;
+        return {
+          k: 'arith',
+          op: '&',
+          a: shifted,
+          b: { k: 'num', value: 2 ** width - 1 },
+          blockId: id,
+        };
+      }
       case BLOCK.add:
       case BLOCK.subtract:
       case BLOCK.multiply:
       case BLOCK.divide:
-      case BLOCK.mod: {
+      case BLOCK.mod:
+      case BLOCK.bitAnd:
+      case BLOCK.bitOr:
+      case BLOCK.bitXor:
+      case BLOCK.shiftLeft:
+      case BLOCK.shiftRight: {
         const op = (
           {
             [BLOCK.add]: '+',
@@ -164,6 +217,11 @@ class Parser {
             [BLOCK.multiply]: '*',
             [BLOCK.divide]: '/',
             [BLOCK.mod]: '%',
+            [BLOCK.bitAnd]: '&',
+            [BLOCK.bitOr]: '|',
+            [BLOCK.bitXor]: '^',
+            [BLOCK.shiftLeft]: '<<',
+            [BLOCK.shiftRight]: '>>',
           } as const
         )[block.type];
         return {
@@ -197,10 +255,44 @@ class Parser {
     }
     const id = block.id;
     switch (block.type) {
+      case BLOCK.bitOf: {
+        // bit n of a ⇔ ((a >> n) & 1) != 0
+        return {
+          k: 'cmp',
+          op: '!=',
+          a: {
+            k: 'arith',
+            op: '&',
+            a: {
+              k: 'arith',
+              op: '>>',
+              a: this.num(block, 'A', depth),
+              b: this.num(block, 'BIT', depth),
+              blockId: id,
+            },
+            b: { k: 'num', value: 1 },
+            blockId: id,
+          },
+          b: { k: 'num', value: 0 },
+          blockId: id,
+        };
+      }
       case BLOCK.lt:
       case BLOCK.eq:
-      case BLOCK.gt: {
-        const op = ({ [BLOCK.lt]: '<', [BLOCK.eq]: '=', [BLOCK.gt]: '>' } as const)[block.type];
+      case BLOCK.gt:
+      case BLOCK.le:
+      case BLOCK.ne:
+      case BLOCK.ge: {
+        const op = (
+          {
+            [BLOCK.lt]: '<',
+            [BLOCK.eq]: '=',
+            [BLOCK.gt]: '>',
+            [BLOCK.le]: '<=',
+            [BLOCK.ne]: '!=',
+            [BLOCK.ge]: '>=',
+          } as const
+        )[block.type];
         return {
           k: 'cmp',
           op,

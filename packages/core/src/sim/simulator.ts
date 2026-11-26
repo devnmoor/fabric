@@ -192,6 +192,16 @@ export class Simulator {
             return b === 0 ? 0 : u32(Math.floor(a / b));
           case '%':
             return b === 0 ? 0 : u32(a % b);
+          case '&':
+            return u32(a & b);
+          case '|':
+            return u32(a | b);
+          case '^':
+            return u32(a ^ b);
+          case '<<':
+            return b >= 32 ? 0 : u32(a << b);
+          case '>>':
+            return b >= 32 ? 0 : a >>> b;
         }
         break;
       }
@@ -214,7 +224,20 @@ export class Simulator {
       case 'cmp': {
         const a = this.num(e.a, r, script);
         const b = this.num(e.b, r, script);
-        return e.op === '<' ? a < b : e.op === '>' ? a > b : a === b;
+        switch (e.op) {
+          case '<':
+            return a < b;
+          case '>':
+            return a > b;
+          case '<=':
+            return a <= b;
+          case '>=':
+            return a >= b;
+          case '!=':
+            return a !== b;
+          default:
+            return a === b;
+        }
       }
       case 'and':
         return this.bool(e.a, r, script) && this.bool(e.b, r, script);

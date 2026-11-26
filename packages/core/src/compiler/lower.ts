@@ -99,6 +99,11 @@ class ScriptLowerer {
         switch (e.op) {
           case '+':
           case '-':
+          case '&':
+          case '|':
+          case '^':
+          case '<<':
+          case '>>':
             return { ...e, a, b };
           case '*':
             return isConst(a) || isConst(b) ? { ...e, a, b } : this.seq('*', a, b, e.blockId, out);

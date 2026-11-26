@@ -84,13 +84,13 @@ Interpret incomplete wording in the most useful, technically sound way and recor
 
 - [x] M1 Accounts/saving completion (revisions + 409, Save/Ctrl+S, unsaved warning, draft
       kept on sign-up, duplicate, teacher password reset, admin reset script)
-- [ ] M2 Project format v2 (HDL files, top selection, designs, layouts; v1 migrates) + code
+- [x] M2 Project format v2 (HDL files, top selection, designs, layouts; v1 migrates) + code
       editor + import/export `.v`/`.sv`
-- [ ] M3 Yosys analysis endpoint + netlist simulator + HDL on the virtual board + HDL builds
-- [ ] M4 Advanced blocks (bitwise, shifts, slices, lists/memories)
-- [ ] M5 Debugger (breakpoints, waveforms, history, VCD)
-- [ ] M6 FSM visualizer (blocks, HDL, observed) + FSM designer
-- [ ] M7 Datapath visualizer + datapath designer
+- [x] M3 Yosys analysis endpoint + netlist simulator + HDL on the virtual board + HDL builds
+- [x] M4 Advanced blocks (bitwise, shifts, slices, ≤≠≥; lists NOT done)
+- [x] M5 Debugger (breakpoints, waveforms, history, VCD)
+- [x] M6 FSM visualizer (blocks, HDL, observed) + FSM designer
+- [x] M7 Datapath visualizer + datapath designer
 - [ ] M8 Docs, e2e coverage, final CI
 
 ### Progress log (newest last)
@@ -198,7 +198,17 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   properties, live values on wires). Editor docs `fsm:<id>` / `dp:<id>` with ◇/▦ tabs; File menu
   "New FSM design" / "New datapath design"; problems in generated files jump to the design.
   `scripts/e2e-hdl.mjs` covers both designers running on the board.
-- NEXT: Code tab .sv download + "Convert blocks to an HDL file", M4 advanced blocks, docs.
+- DONE: Code tab: "Download .sv", "Turn into an HDL file" (copies the generated Verilog as
+  `blocks_design.v`, module `blocks_design`, offers to run it), and for HDL projects it shows
+  the generated `fabric_board.v` wrapper for the chosen top. Fixed block-line lookup (1-based).
+- DONE + tested (M4): advanced operator blocks in an "Bits (advanced)" toolbox section:
+  bitwise AND/OR/XOR, "flip bits of", shift left/right, "bits HI to LO of", "bit N of X is 1?",
+  and comparisons ≤ ≠ ≥. They reuse the existing IR (`ArithOp` gained & | ^ << >>, `CompareOp`
+  gained <= >= !=; NOT/slice/bit-test are parsed into those ops), so simulator, Verilog and
+  diagrams handle them. New sample program `bit-operations` passes the iverilog cross-check.
+  Not done: Scratch-style lists (memories) as blocks; advanced users can use HDL arrays or
+  the RAM support in HDL files instead (documented as a limitation).
+- NEXT: docs (LANGUAGE.md new blocks, HDL guide, README, ARCHITECTURE), CI check, final notes.
 
 ### Earlier resume notes (session 1; steps 1 and 3 above are now done)
 

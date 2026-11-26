@@ -4,8 +4,8 @@
  * simulator's "running" glow can be mapped back to the editor.
  */
 
-export type ArithOp = '+' | '-' | '*' | '/' | '%';
-export type CompareOp = '<' | '=' | '>';
+export type ArithOp = '+' | '-' | '*' | '/' | '%' | '&' | '|' | '^' | '<<' | '>>';
+export type CompareOp = '<' | '=' | '>' | '<=' | '>=' | '!=';
 
 export type NumExpr =
   | { k: 'num'; value: number; blockId?: string }

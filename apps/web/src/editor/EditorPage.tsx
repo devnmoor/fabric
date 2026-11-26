@@ -485,6 +485,24 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
     setDoc(`file:${added[0]!.name}`);
   }
 
+  async function copyToFile(name: string, content: string) {
+    let fileName = name;
+    let n = 2;
+    while (project.files.some((f) => f.name === fileName))
+      fileName = name.replace(/\.(s?v)$/, `_${n++}.$1`);
+    const module = /\bmodule\s+(\w+)/.exec(content)?.[1];
+    setProject((p) => ({ ...p, files: [...p.files, { name: fileName, content }] }));
+    setDoc(`file:${fileName}`);
+    if (
+      module &&
+      (await dialogs.confirm(
+        `Added ${fileName}. Run module ${module} on the board instead of the blocks?`,
+        { confirmLabel: 'Run the code', cancelLabel: 'Keep running the blocks' },
+      ))
+    )
+      setTop(module);
+  }
+
   function uniqueModuleName(base: string) {
     let n = 1;
     while (modules.some((m) => m.name === `${base}${n}`)) n++;
@@ -1079,6 +1097,10 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
             )}
             {tab === 'verilog' && (
               <VerilogPanel
+                hdlModule={sim.hdl.module}
+                onCopyToFile={
+                  readOnly ? undefined : (name, content) => void copyToFile(name, content)
+                }
                 project={project}
                 board={project.board}
                 selectedBlockId={selected}

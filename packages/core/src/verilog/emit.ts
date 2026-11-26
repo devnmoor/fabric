@@ -85,7 +85,14 @@ class Emitter {
           case '+':
           case '-':
           case '*':
+          case '&':
+          case '|':
+          case '^':
             return `(${a} ${e.op} ${b})`;
+          case '<<':
+          case '>>':
+            // Shifting a 32-bit value by 32 or more gives 0, as in the simulator.
+            return `((${b}) > 32'd31 ? 32'd0 : (${a} ${e.op} ((${b}) & 32'd31)))`;
           case '/':
           case '%': {
             // Only powers of two reach here (the compiler turns other divisions into

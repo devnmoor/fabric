@@ -160,6 +160,27 @@ export const mod = binary(BLOCK.mod);
 export const lt = binary(BLOCK.lt);
 export const eq = binary(BLOCK.eq);
 export const gt = binary(BLOCK.gt);
+export const le = binary(BLOCK.le);
+export const ne = binary(BLOCK.ne);
+export const ge = binary(BLOCK.ge);
+export const bitAnd = binary(BLOCK.bitAnd);
+export const bitOr = binary(BLOCK.bitOr);
+export const bitXor = binary(BLOCK.bitXor);
+export const shiftLeft = binary(BLOCK.shiftLeft);
+export const shiftRight = binary(BLOCK.shiftRight);
+export const bitNot = (a: NumArg): BlockSpec => ({
+  type: BLOCK.bitNot,
+  inputs: inputs({ A: numInput(a) }),
+});
+export const bitsOf = (hi: number, lo: number, a: NumArg): BlockSpec => ({
+  type: BLOCK.bitsOf,
+  fields: { HI: hi, LO: lo },
+  inputs: inputs({ A: numInput(a) }),
+});
+export const bitOf = (bit: NumArg, a: NumArg): BlockSpec => ({
+  type: BLOCK.bitOf,
+  inputs: inputs({ BIT: numInput(bit), A: numInput(a) }),
+});
 export const and = (a: BlockSpec, b: BlockSpec): BlockSpec => ({
   type: BLOCK.and,
   inputs: inputs({ A: { block: a }, B: { block: b } }),

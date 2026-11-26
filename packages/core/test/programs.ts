@@ -2,6 +2,17 @@
 import {
   add,
   and,
+  bitAnd,
+  bitNot,
+  bitOf,
+  bitOr,
+  bitsOf,
+  bitXor,
+  ge,
+  le,
+  ne,
+  shiftLeft,
+  shiftRight,
   broadcast,
   buttonPressed,
   changeVar,
@@ -195,6 +206,31 @@ export function samplePrograms(): SampleProgram[] {
     p.script(whenFlag(), ledOn(1), ledOn(6));
     p.script(whenFlag(), ledOff(1), wait(0.005), ledOn(1));
     list.push({ name: 'write-priority', project: p.build(), ticks: 30, stimulus: [] });
+  }
+
+  {
+    // Advanced operators: bitwise logic, shifts (including by 32 or more), slices, bit tests.
+    const p = new ProjectBuilder();
+    const x = p.variable('x', 16);
+    const y = p.variable('y', 8);
+    const s = p.variable('s', 8);
+    p.script(
+      whenFlag(),
+      setVar(x, 0xa5c3),
+      forever(
+        setVar(s, add(variable(s), 1)),
+        setVar(y, bitXor(bitAnd(variable(x), 0xff), shiftRight(variable(x), variable(s)))),
+        showOnLeds(bitOr(shiftLeft(1, bitsOf(2, 0, variable(s))), bitsOf(7, 4, variable(y)))),
+        showOnDisplay(bitNot(variable(x))),
+        ifElse(
+          and(bitOf(variable(s), variable(x)), le(variable(s), 40)),
+          [setVar(x, add(variable(x), 3))],
+          [setVar(x, subtract(variable(x), 1))],
+        ),
+        ifThen(or(ne(variable(y), 7), ge(variable(s), 200)), changeVar(y, 1)),
+      ),
+    );
+    list.push({ name: 'bit-operations', project: p.build(), ticks: 400, stimulus: [] });
   }
 
   return list;
