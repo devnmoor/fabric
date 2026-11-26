@@ -71,6 +71,8 @@ export interface FsmDesign {
   transitions: FsmDesignTransition[];
   /** State entered on reset (and at power-on). */
   resetState: string | null;
+  /** Synchronous reset condition, e.g. `btn[3]`; empty or missing = no reset input. */
+  reset?: string;
 }
 
 export interface DatapathComponent {
@@ -182,6 +184,7 @@ const fsmDesignSchema = z.object({
     .max(64),
   transitions: z.array(z.object({ id, from: id, to: id, condition: z.string().max(500) })).max(256),
   resetState: id.nullable(),
+  reset: z.string().max(200).optional(),
 });
 
 const datapathDesignSchema = z.object({

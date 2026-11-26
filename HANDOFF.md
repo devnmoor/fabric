@@ -183,8 +183,15 @@ Interpret incomplete wording in the most useful, technically sound way and recor
     `NetlistSimulator` replaying recorded inputs); click → source line / block. >250 cells:
     partial with "Show everything".
   - Fixed: `negate()` no longer flips compound conditions.
-- NEXT: FSM designer + datapath designer (generate SV via `hdl/generate.ts`), Code tab
-  .sv download + "Convert blocks to an HDL file", M4 advanced blocks, docs.
+- DONE + tested: designer code generators in `packages/core/src/hdl/generate.ts`
+  (`generateFsmModule`/`checkFsmDesign`/`newFsmDesign`: enum state register, first matching
+  transition wins, empty condition = always, Moore outputs, optional sync `reset` condition
+  (new optional `FsmDesign.reset` field); `generateDatapathModule`/`checkDatapathDesign`/
+  `newDatapathDesign`/`COMPONENTS` (input, output, const, reg (d, en), add, sub, mul, and, or,
+  xor, not, eq, lt, gt, mux (s,a,b), shl, shr, slice, concat); `generatedDesignFiles` adds
+  `<name>.sv` per design to `projectHdlFiles`). Tests: `packages/toolchain/test/designers.test.ts`.
+- NEXT: designer UIs (main-area documents `fsm:<id>` / `dp:<id>`), Code tab .sv download +
+  "Convert blocks to an HDL file", M4 advanced blocks, docs.
 
 ### Earlier resume notes (session 1; steps 1 and 3 above are now done)
 
