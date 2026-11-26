@@ -255,7 +255,7 @@ describe('HDL analysis', () => {
       top: 'main',
     });
     expect(res.ok).toBe(false);
-    expect(res.error).toMatch(/missing/);
+    if (!res.ok) expect(res.error).toMatch(/missing/);
     const noTop = await analyzeHdl({ files: { 'a.sv': 'module other; endmodule' }, top: 'main' });
     expect(noTop.ok).toBe(false);
   });
