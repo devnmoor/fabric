@@ -112,8 +112,8 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   defines `version: 2` with `lists`, `top`, `files`, `fsms`, `datapaths`, `layouts`;
   `parseProject` accepts v1 or v2 and returns v2; `migrateProject` upgrades stored data (used by
   the server when reading). `MAX_PROJECT_BYTES` is now 1 MB.
-- Not yet manually clicked through in a browser: the conflict dialog and the class
-  account-creation UI (server side is tested). e2e still passes.
+- Browser-tested later in session 2 (`scripts/e2e.mjs`): the conflict dialog ("Load the other
+  version") and creating student accounts + resetting a password from the class page.
 
 ### Session 2 progress (started 20:02 ET)
 
