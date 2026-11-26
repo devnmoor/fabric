@@ -15,6 +15,8 @@ import {
 import {
   findModules,
   HDL_FILE_NAME,
+  newDatapathDesign,
+  newFsmDesign,
   MAX_FILE_BYTES,
   projectHdlFiles,
   RESERVED_FILE_NAMES,
@@ -32,6 +34,9 @@ import { CodeEditor, SV_TEMPLATE, V_TEMPLATE } from './CodeEditor';
 import { DatapathPanel } from './DatapathPanel';
 import { DebugPanel } from './DebugPanel';
 import { FsmPanel } from './FsmPanel';
+import { DatapathDesigner } from '../designers/DatapathDesigner';
+import { FsmDesigner } from '../designers/FsmDesigner';
+import { HdlEngine } from '../sim/engine';
 import { BuildPanel } from './BuildPanel';
 import { ProblemsPanel } from './ProblemsPanel';
 import { Stage } from './Stage';
@@ -45,7 +50,7 @@ type Mode =
 type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'error' | 'local' | 'readonly' | 'conflict';
 type Tab = 'problems' | 'verilog' | 'build' | 'tutorial' | 'debug' | 'fsm' | 'datapath';
 /** What the main area shows: the block workspace or one HDL file. */
-type Doc = 'blocks' | `file:${string}`;
+type Doc = 'blocks' | `file:${string}` | `fsm:${string}` | `dp:${string}`;
 
 const DRAFT_KEY = 'fabric:draft';
 const tutorialKey = (id: string) => `fabric:tutorial:${id}`;
@@ -213,9 +218,18 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
   const currentFile = doc.startsWith('file:')
     ? project.files.find((f) => f.name === doc.slice(5))
     : undefined;
+  const currentFsm = doc.startsWith('fsm:')
+    ? project.fsms.find((d) => d.id === doc.slice(4))
+    : undefined;
+  const currentDp = doc.startsWith('dp:')
+    ? project.datapaths.find((d) => d.id === doc.slice(3))
+    : undefined;
   useEffect(() => {
-    if (doc !== 'blocks' && !currentFile) setDoc('blocks');
-  }, [doc, currentFile]);
+    if (doc !== 'blocks' && !currentFile && !currentFsm && !currentDp) setDoc('blocks');
+  }, [doc, currentFile, currentFsm, currentDp]);
+  const moduleCount = (name: string) => modules.filter((m) => m.name === name).length;
+  const runningModule = project.top.kind === 'hdl' ? project.top.module : null;
+  const hdlSim = sim.engine instanceof HdlEngine ? sim.engine.sim : null;
 
   // ------------------------------------------------------------------ saving
   // Saves never overlap: a change made while a save is in flight queues one more save, which
@@ -471,7 +485,47 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
     setDoc(`file:${added[0]!.name}`);
   }
 
+  function uniqueModuleName(base: string) {
+    let n = 1;
+    while (modules.some((m) => m.name === `${base}${n}`)) n++;
+    return `${base}${n}`;
+  }
+
+  function newDesign(kind: 'fsm' | 'dp') {
+    setMenuOpen(false);
+    const id = `${kind}${Date.now().toString(36)}`;
+    if (kind === 'fsm') {
+      const design = newFsmDesign(uniqueModuleName('fsm'), id);
+      setProject((p) => ({ ...p, fsms: [...p.fsms, design] }));
+      setDoc(`fsm:${id}`);
+    } else {
+      const design = newDatapathDesign(uniqueModuleName('datapath'), id);
+      setProject((p) => ({ ...p, datapaths: [...p.datapaths, design] }));
+      setDoc(`dp:${id}`);
+    }
+  }
+
+  async function deleteDesign(kind: 'fsm' | 'dp', id: string, name: string) {
+    if (
+      !(await dialogs.confirm(`Delete the design ${name}? This can't be undone.`, {
+        confirmLabel: 'Delete',
+        danger: true,
+      }))
+    )
+      return;
+    setProject((p) =>
+      kind === 'fsm'
+        ? { ...p, fsms: p.fsms.filter((d) => d.id !== id) }
+        : { ...p, datapaths: p.datapaths.filter((d) => d.id !== id) },
+    );
+    setDoc('blocks');
+  }
+
   function openLine(file: string, line: number) {
+    const fsm = project.fsms.find((d) => `${d.name}.sv` === file);
+    if (fsm) return setDoc(`fsm:${fsm.id}`);
+    const dp = project.datapaths.find((d) => `${d.name}.sv` === file);
+    if (dp) return setDoc(`dp:${dp.id}`);
     if (!project.files.some((f) => f.name === file)) return;
     setDoc(`file:${file}`);
     setReveal({ file, line, nonce: Date.now() });
@@ -627,6 +681,12 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
                 }}
               >
                 Import .sv / .v files
+              </button>
+              <button role="menuitem" onClick={() => newDesign('fsm')}>
+                New FSM design (draw states)
+              </button>
+              <button role="menuitem" onClick={() => newDesign('dp')}>
+                New datapath design (draw components)
               </button>
               <button
                 role="menuitem"
@@ -796,6 +856,34 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
                 </span>
               );
             })}
+            {[
+              ...project.fsms.map((d) => ({ kind: 'fsm' as const, d, icon: '◇' })),
+              ...project.datapaths.map((d) => ({ kind: 'dp' as const, d, icon: '▦' })),
+            ].map(({ kind, d, icon }) => {
+              const key: Doc = `${kind}:${d.id}`;
+              return (
+                <span key={key} className={`doc-tab ${doc === key ? 'active' : ''}`}>
+                  <button
+                    role="tab"
+                    aria-selected={doc === key}
+                    className={runningModule === d.name ? 'is-top' : ''}
+                    onClick={() => setDoc(key)}
+                    title={kind === 'fsm' ? 'FSM design' : 'Datapath design'}
+                  >
+                    {icon} {d.name}
+                  </button>
+                  {!readOnly && (
+                    <button
+                      className="doc-close"
+                      aria-label={`Delete ${d.name}`}
+                      onClick={() => void deleteDesign(kind, d.id, d.name)}
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              );
+            })}
             {!readOnly && (
               <button
                 className="doc-add"
@@ -825,6 +913,49 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
               onToggleBreakpoint={sim.debug.toggleBlockBreakpoint}
             />
           </div>
+          {currentFsm && (
+            <div className="doc-body doc-scroll">
+              <FsmDesigner
+                design={currentFsm}
+                readOnly={readOnly}
+                onChange={(d) =>
+                  setProject((p) => ({ ...p, fsms: p.fsms.map((x) => (x.id === d.id ? d : x)) }))
+                }
+                active={(() => {
+                  if (!hdlSim || runningModule !== currentFsm.name) return null;
+                  const v = hdlSim.signal('state') ? hdlSim.get('state') : null;
+                  return v === null ? null : (currentFsm.states[Number(v)]?.id ?? null);
+                })()}
+                diagnostics={diagnostics.filter((d) => d.file === `${currentFsm.name}.sv`)}
+                nameTaken={moduleCount(currentFsm.name) > 1}
+              />
+            </div>
+          )}
+          {currentDp && (
+            <div className="doc-body doc-scroll">
+              <DatapathDesigner
+                design={currentDp}
+                readOnly={readOnly}
+                onChange={(d) =>
+                  setProject((p) => ({
+                    ...p,
+                    datapaths: p.datapaths.map((x) => (x.id === d.id ? d : x)),
+                  }))
+                }
+                valueOf={
+                  hdlSim && runningModule === currentDp.name
+                    ? (name) => {
+                        if (!hdlSim.signal(name)) return null;
+                        const v = hdlSim.get(name);
+                        return v === null ? 'x' : v.toString();
+                      }
+                    : null
+                }
+                diagnostics={diagnostics.filter((d) => d.file === `${currentDp.name}.sv`)}
+                nameTaken={moduleCount(currentDp.name) > 1}
+              />
+            </div>
+          )}
           {currentFile && (
             <div className="doc-body">
               <CodeEditor

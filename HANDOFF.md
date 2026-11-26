@@ -190,8 +190,15 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   `newDatapathDesign`/`COMPONENTS` (input, output, const, reg (d, en), add, sub, mul, and, or,
   xor, not, eq, lt, gt, mux (s,a,b), shl, shr, slice, concat); `generatedDesignFiles` adds
   `<name>.sv` per design to `projectHdlFiles`). Tests: `packages/toolchain/test/designers.test.ts`.
-- NEXT: designer UIs (main-area documents `fsm:<id>` / `dp:<id>`), Code tab .sv download +
-  "Convert blocks to an HDL file", M4 advanced blocks, docs.
+- DONE + browser-tested: designer UIs. `apps/web/src/designers/FsmDesigner.tsx` (double-click
+  adds a state, Shift-drag or "+ Transition" mode connects, properties panel for state name /
+  Moore outputs / start state, transition condition + priority ↑, ports editor, reset
+  condition, generated-code preview, live active state when the design runs as top) and
+  `DatapathDesigner.tsx` (component palette, drag to move, drag output dot → input dot to wire,
+  properties, live values on wires). Editor docs `fsm:<id>` / `dp:<id>` with ◇/▦ tabs; File menu
+  "New FSM design" / "New datapath design"; problems in generated files jump to the design.
+  `scripts/e2e-hdl.mjs` covers both designers running on the board.
+- NEXT: Code tab .sv download + "Convert blocks to an HDL file", M4 advanced blocks, docs.
 
 ### Earlier resume notes (session 1; steps 1 and 3 above are now done)
 

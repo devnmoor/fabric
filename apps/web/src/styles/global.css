@@ -2036,3 +2036,165 @@ a.bar-button {
   stroke-width: 3px;
   pointer-events: none;
 }
+
+/* ---------------------------------------------------------------- designers */
+.doc-scroll {
+  overflow: auto;
+}
+.designer {
+  padding: 10px 14px;
+}
+.designer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+.designer-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.designer-toolbar .input-small {
+  width: 120px;
+}
+.designer-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 14px;
+  align-items: start;
+}
+.designer-props {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  padding: 10px 12px;
+  background: #fff;
+  font-size: 0.88rem;
+}
+.designer-props h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+.designer-props .field {
+  margin: 8px 0;
+}
+.mono-input {
+  font-family: var(--mono);
+}
+.code-preview {
+  background: #f7f6fb;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  padding: 10px;
+  font-size: 0.78rem;
+  overflow: auto;
+  max-height: 360px;
+}
+.priority-list {
+  padding-left: 18px;
+  font-size: 0.82rem;
+}
+.priority-list li.current {
+  font-weight: 700;
+}
+.port-editor h4 {
+  margin: 8px 0 4px;
+  font-size: 0.85rem;
+}
+.port-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.port-row .input-small {
+  width: 110px;
+}
+.port-row .port-width {
+  width: 56px;
+}
+.designer-problems {
+  margin-top: 10px;
+  font-size: 0.8rem;
+}
+.dp-designer {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background:
+    radial-gradient(circle, #e9e6f4 1px, transparent 1px) 0 0 / 20px 20px,
+    #fdfcff;
+  touch-action: none;
+  user-select: none;
+}
+.dpd-comp rect {
+  fill: #fff;
+  stroke: #5b3cc4;
+  stroke-width: 1.4;
+}
+.dpd-comp {
+  cursor: move;
+}
+.dpd-comp.selected rect {
+  stroke: #d6336c;
+  stroke-width: 2.5;
+}
+.dpd-input rect,
+.dpd-output rect {
+  fill: #e6fcf5;
+  stroke: #2f9e44;
+}
+.dpd-reg rect {
+  fill: #ece7fb;
+}
+.dpd-const rect {
+  fill: #fff9db;
+  stroke: #b07f00;
+}
+.dpd-kind {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--text);
+  pointer-events: none;
+}
+.dpd-name {
+  font-size: 10px;
+  font-family: var(--mono);
+  fill: #6b6a80;
+  pointer-events: none;
+}
+.dpd-port {
+  fill: #fff;
+  stroke: #5b3cc4;
+  stroke-width: 1.5;
+}
+.dpd-port.out {
+  fill: #5b3cc4;
+  cursor: crosshair;
+}
+.dpd-port-label {
+  font-size: 9px;
+  font-family: var(--mono);
+  fill: #8a88a0;
+  pointer-events: none;
+}
+.dpd-wire-line {
+  fill: none;
+  stroke: #7a74a8;
+  stroke-width: 2;
+}
+.dpd-wire-line.dragging {
+  stroke-dasharray: 5 4;
+}
+.dpd-wire-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  cursor: pointer;
+}
+.dpd-wire.selected .dpd-wire-line {
+  stroke: #d6336c;
+  stroke-width: 3;
+}

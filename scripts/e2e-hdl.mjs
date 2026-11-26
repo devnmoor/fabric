@@ -167,6 +167,50 @@ try {
     await shot('14-datapath-blocks');
   });
 
+  await step('FSM designer: draw-generated SystemVerilog runs on the board', async () => {
+    await clickText('.bar-button', 'File');
+    await clickText('[role=menuitem]', 'New FSM design');
+    await page.waitForSelector('.designer .fsm-diagram .fsm-node');
+    await page.select('.top-picker select', 'fsm1');
+    await clickText('.tabs button', 'Problems');
+    await waitText('.tab-panel', 'ready to simulate');
+    await page.click('.flag-button');
+    await sleep(200);
+    if (await ledOn(0)) throw new Error('should start OFF');
+    await page.keyboard.down('1');
+    await sleep(150);
+    await page.keyboard.up('1');
+    await sleep(100);
+    if (!(await ledOn(0))) throw new Error('button 0 should switch it ON');
+    await page.waitForSelector('.designer .fsm-node.active');
+    const active = await page.evaluate(
+      () => document.querySelector('.designer .fsm-node.active text')?.textContent,
+    );
+    if (active !== 'ON') throw new Error(`active state should be ON, got ${active}`);
+    await shot('15-fsm-designer');
+  });
+
+  await step('datapath designer: accumulator runs on the board with live values', async () => {
+    await clickText('.bar-button', 'File');
+    await clickText('[role=menuitem]', 'New datapath design');
+    await page.waitForSelector('.dp-designer .dpd-comp');
+    await page.select('.top-picker select', 'datapath1');
+    await clickText('.tabs button', 'Problems');
+    await waitText('.tab-panel', 'ready to simulate');
+    await page.click('.flag-button');
+    // Switch 0 on (value 1), hold button 0 for a few ticks: the total goes up.
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => document.querySelectorAll('.slide-switch')[0]?.click());
+    await page.keyboard.down('1');
+    await sleep(120);
+    await page.keyboard.up('1');
+    await sleep(100);
+    const lit = await page.evaluate(() => document.querySelectorAll('.board .led.on').length);
+    if (lit === 0) throw new Error('the total should be shown on the LEDs');
+    await waitText('.dp-designer', '', 1000);
+    await shot('16-datapath-designer');
+  });
+
   await step('no console errors', async () => {
     const relevant = problems.filter((p) => !/favicon|DevTools/.test(p));
     if (relevant.length) throw new Error(relevant.join('\n'));
