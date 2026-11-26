@@ -20,6 +20,8 @@ export interface WorkspaceHandle {
   /** Shows warning icons on blocks with problems. */
   setProblems(diagnostics: Diagnostic[]): void;
   selectBlock(id: string): void;
+  /** Marks blocks that have a debugger breakpoint. */
+  setBreakpoints(ids: ReadonlySet<string>): void;
 }
 
 interface Props {
@@ -28,10 +30,35 @@ interface Props {
   onChange(json: SerializedWorkspace): void;
   onSelect(blockId: string | null): void;
   onCreateVariableClicked(): void;
+  /** Right-click → "Add breakpoint" on a block. */
+  onToggleBreakpoint?(blockId: string): void;
   ref?: Ref<WorkspaceHandle>;
 }
 
 const CREATE_VARIABLE = 'FABRIC_CREATE_VARIABLE';
+
+/** The editor that currently handles "Add breakpoint" (Blockly's context menu is global). */
+let breakpointHandler: { has(id: string): boolean; toggle(id: string): void } | null = null;
+let breakpointMenuRegistered = false;
+
+function registerBreakpointMenu() {
+  if (breakpointMenuRegistered) return;
+  breakpointMenuRegistered = true;
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'fabric_breakpoint',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    weight: -10,
+    displayText: (scope) =>
+      scope.block && breakpointHandler?.has(scope.block.id)
+        ? 'Remove breakpoint'
+        : 'Add breakpoint (pause here)',
+    preconditionFn: (scope) =>
+      scope.block && !scope.block.isInFlyout && breakpointHandler ? 'enabled' : 'hidden',
+    callback: (scope) => {
+      if (scope.block) breakpointHandler?.toggle(scope.block.id);
+    },
+  });
+}
 
 export function BlocklyWorkspace({
   initial,
@@ -39,12 +66,20 @@ export function BlocklyWorkspace({
   onChange,
   onSelect,
   onCreateVariableClicked,
+  onToggleBreakpoint,
   ref,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const ws = useRef<Blockly.WorkspaceSvg | null>(null);
   const callbacks = useRef({ onChange, onSelect, onCreateVariableClicked, variableBits });
   callbacks.current = { onChange, onSelect, onCreateVariableClicked, variableBits };
+  const breakpoints = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    breakpointHandler = {
+      has: (id) => breakpoints.current.has(id),
+      toggle: (id) => onToggleBreakpoint?.(id),
+    };
+  }, [onToggleBreakpoint]);
   const glowing = useRef(new Set<string>());
   const warned = useRef(new Set<string>());
   const loading = useRef(false);
@@ -53,6 +88,7 @@ export function BlocklyWorkspace({
 
   useEffect(() => {
     setupBlockly();
+    registerBreakpointMenu();
     const workspace = Blockly.inject(host.current!, {
       toolbox: TOOLBOX as unknown as Blockly.utils.toolbox.ToolboxDefinition,
       renderer: 'zelos',
@@ -189,6 +225,13 @@ export function BlocklyWorkspace({
           (w.getBlockById(id) as Blockly.BlockSvg | null)?.setWarningText(messages.join('\n'));
         }
         warned.current = new Set(byBlock.keys());
+      },
+      setBreakpoints(ids) {
+        const w = ws.current;
+        breakpoints.current = ids;
+        if (!w) return;
+        for (const block of w.getAllBlocks(false))
+          block.getSvgRoot().classList.toggle('fabric-breakpoint', ids.has(block.id));
       },
       selectBlock(id) {
         const w = ws.current;

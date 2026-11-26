@@ -50,6 +50,7 @@ jobs:
           DATA_DIR=$RUNNER_TEMP/fabric-data LOG_LEVEL=warn npm start &
           npx wait-on -t 60000 http://localhost:3000/api/health
           CHROME_PATH=$(which google-chrome) node scripts/e2e.mjs
+          CHROME_PATH=$(which google-chrome) node scripts/e2e-hdl.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

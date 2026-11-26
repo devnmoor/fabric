@@ -111,12 +111,14 @@ export interface Simulation {
   hdl: HdlStatus;
   canRun: boolean;
   engine: Engine | null;
-  snapshot: BoardView & { tick: number; activeBlocks: (string | null)[] };
+  snapshot: BoardView & { tick: number; activeBlocks: (string | null)[]; scriptStates: number[] };
   running: boolean;
   speed: Speed;
   setSpeed(speed: Speed): void;
   /** Green flag: reset and run. */
   start(): void;
+  /** Continue running from where it paused. */
+  resume(): void;
   stop(): void;
   /** Advance one clock tick (pauses first). */
   step(): void;
@@ -133,6 +135,7 @@ const EMPTY_VIEW = {
   display: { on: false, value: 0 },
   variables: [],
   activeBlocks: [],
+  scriptStates: [],
 };
 
 const NO_HDL: HdlStatus = { state: 'off', module: null, messages: [], error: null };
@@ -271,7 +274,12 @@ export function useSimulation(project: FabricProject): Simulation {
   const refreshView = useCallback(() => {
     const engine = engineRef.current;
     if (!engine) return setView(EMPTY_VIEW);
-    setView({ ...engine.board(), tick: engine.ticks, activeBlocks: engine.activeBlocks() });
+    setView({
+      ...engine.board(),
+      tick: engine.ticks,
+      activeBlocks: engine.activeBlocks(),
+      scriptStates: engine.scriptStates(),
+    });
     setVersion((v) => v + 1);
   }, []);
 
@@ -385,6 +393,13 @@ export function useSimulation(project: FabricProject): Simulation {
   }, [makeEngine, refreshView]);
 
   const stop = useCallback(() => setRunning(false), []);
+  const resume = useCallback(() => {
+    if (!engineRef.current) engineRef.current = makeEngine();
+    if (engineRef.current) {
+      setPausedReason(null);
+      setRunning(true);
+    }
+  }, [makeEngine]);
 
   const stepTicks = useCallback(
     (n: number) => {
@@ -485,6 +500,7 @@ export function useSimulation(project: FabricProject): Simulation {
     speed,
     setSpeed,
     start,
+    resume,
     stop,
     step,
     buttons,

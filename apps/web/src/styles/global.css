@@ -1035,6 +1035,8 @@ a.bar-button {
   position: relative;
   min-width: 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .blockly-host {
   position: absolute;
@@ -1049,16 +1051,19 @@ a.bar-button {
 }
 .tabs {
   display: flex;
-  gap: 2px;
-  padding: 0 10px;
+  gap: 0;
+  padding: 0 6px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .tabs button {
   background: none;
   border: none;
   border-bottom: 3px solid transparent;
-  padding: 10px 10px 8px;
+  padding: 10px 8px 8px;
+  white-space: nowrap;
   font: inherit;
   font-weight: 600;
   color: var(--muted);
@@ -1616,4 +1621,418 @@ a.bar-button {
   .progress-table {
     display: none;
   }
+}
+
+/* ---------------------------------------------------------------- HDL documents (round 2) */
+.editor-body:has(.side-pane.wide) {
+  grid-template-columns: minmax(280px, 1fr) minmax(460px, 64%);
+}
+.top-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.82rem;
+  margin-right: 8px;
+}
+.top-picker .select {
+  max-width: 220px;
+}
+.doc-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px 8px 0;
+  background: #f1eff8;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+}
+.doc-tabs > button,
+.doc-tab {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.doc-tabs > button[role='tab'],
+.doc-tab > button[role='tab'] {
+  padding: 6px 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+}
+.doc-tabs > button[aria-selected='true'],
+.doc-tab.active {
+  background: #fff;
+  border-color: var(--border);
+}
+.doc-tabs button[aria-selected='true'] {
+  color: var(--text);
+}
+.doc-tabs .is-top::before {
+  content: '▶';
+  color: var(--green);
+  font-size: 0.7em;
+  margin-right: 5px;
+}
+.doc-close {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 8px 0 0;
+  font-size: 1rem;
+}
+.doc-close:hover {
+  color: var(--red);
+}
+.doc-add {
+  border: none !important;
+  background: none;
+  color: var(--brand);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 10px;
+}
+.doc-download {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 500;
+}
+.doc-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.doc-body[hidden] {
+  display: none;
+}
+.code-editor {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.code-editor .cm-editor {
+  height: 100%;
+}
+.problem-where {
+  font-family: var(--mono);
+  font-size: 0.8em;
+  color: var(--muted);
+  margin-right: 6px;
+}
+.tab-expand {
+  font-size: 1rem !important;
+  padding: 8px 6px !important;
+}
+.fabric-breakpoint > .blocklyPath {
+  stroke: #e03131 !important;
+  stroke-width: 3px !important;
+  stroke-dasharray: 7 3;
+}
+
+/* ---------------------------------------------------------------- debugger */
+.debug-panel section {
+  margin-top: 14px;
+}
+.debug-panel h3 {
+  font-size: 0.9rem;
+  margin: 0 0 6px;
+}
+.debug-controls,
+.wave-options,
+.wave-toolbar,
+.fsm-toolbar,
+.wp-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.debug-reason {
+  background: #fff3bf;
+  border-radius: var(--radius-small);
+  padding: 6px 10px;
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+}
+.waveform {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  margin-top: 6px;
+  overflow: hidden;
+}
+.wave-toolbar {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  background: #faf9fd;
+}
+.wave-grid {
+  display: flex;
+  align-items: flex-start;
+}
+.wave-names,
+.wave-values {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+}
+.wave-name,
+.wave-value {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  border-bottom: 1px dashed #f0eef6;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.wave-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+.wave-name button {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  visibility: hidden;
+}
+.wave-name:hover button {
+  visibility: visible;
+}
+.wave-value {
+  font-family: var(--mono);
+  justify-content: flex-end;
+  background: #faf9fd;
+}
+.wave-canvas {
+  flex: 1;
+  cursor: crosshair;
+  display: block;
+}
+.watch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.watch-table td {
+  padding: 2px 4px;
+  border-bottom: 1px solid #f0eef6;
+}
+.watch-table .mono,
+.mono {
+  font-family: var(--mono);
+  text-align: right;
+}
+.bp-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  font-size: 0.85rem;
+}
+.bp-list li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.debug-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+  font-size: 0.85rem;
+}
+.input-small {
+  padding: 3px 6px;
+  width: 90px;
+}
+
+/* ---------------------------------------------------------------- FSM diagrams */
+.fsm-diagram {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background:
+    radial-gradient(circle, #e9e6f4 1px, transparent 1px) 0 0 / 18px 18px,
+    #fdfcff;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.fsm-node {
+  cursor: pointer;
+}
+.fsm-node ellipse {
+  fill: #fff;
+  stroke: #5b3cc4;
+  stroke-width: 1.6;
+}
+.fsm-node .fsm-initial-ring {
+  fill: none;
+  stroke-width: 1;
+  stroke-opacity: 0.5;
+}
+.fsm-node text {
+  font-size: 12px;
+  fill: var(--text);
+  pointer-events: none;
+}
+.fsm-node.active ellipse {
+  fill: #ffbf00;
+  stroke: #b07f00;
+  stroke-width: 2.5;
+}
+.fsm-node.selected ellipse {
+  stroke: #d6336c;
+  stroke-width: 3;
+}
+.fsm-node.unreachable ellipse {
+  stroke: #aaa8b8;
+  stroke-dasharray: 4 3;
+}
+.fsm-node.unreachable text {
+  fill: #8a88a0;
+}
+.fsm-edge {
+  fill: none;
+  stroke: #8a88a0;
+  stroke-width: 1.4;
+}
+.fsm-edge.connecting {
+  stroke: #5b3cc4;
+  stroke-dasharray: 5 4;
+}
+.fsm-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  cursor: pointer;
+}
+.fsm-edge-group.hot .fsm-edge,
+.fsm-edge-group.from-active .fsm-edge {
+  stroke: #5b3cc4;
+  stroke-width: 2.2;
+}
+.fsm-label-bg {
+  fill: #fff;
+  fill-opacity: 0.92;
+  stroke: #e4e2ee;
+}
+.fsm-label {
+  font-size: 10.5px;
+  font-family: var(--mono);
+  fill: #4a4860;
+}
+.fsm-edge-group.hot .fsm-label {
+  fill: #5b3cc4;
+  font-weight: 600;
+}
+.fsm-notes {
+  font-size: 0.82rem;
+  padding-left: 18px;
+  margin: 8px 0;
+}
+.connect-mode .fsm-node {
+  cursor: crosshair;
+}
+
+/* ---------------------------------------------------------------- datapath diagrams */
+.dp-diagram {
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: #fdfcff;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.dp-node > rect,
+.dp-node > path:first-of-type {
+  fill: #fff;
+  stroke: #5b3cc4;
+  stroke-width: 1.3;
+}
+.dp-reg > rect {
+  fill: #ece7fb;
+}
+.dp-mem > rect {
+  fill: #e7f5ff;
+  stroke: #1c7ed6;
+}
+.dp-op > rect {
+  fill: #fff9db;
+  stroke: #b07f00;
+}
+.dp-port > path {
+  fill: #e6fcf5;
+  stroke: #2f9e44;
+}
+.dp-node.hot > rect,
+.dp-node.hot > path:first-of-type {
+  stroke-width: 2.5;
+}
+.dp-node {
+  cursor: pointer;
+}
+.dp-clock {
+  fill: none;
+  stroke: #5b3cc4;
+}
+.dp-node-label {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--text);
+  pointer-events: none;
+}
+.dp-port-label,
+.dp-const {
+  font-size: 8.5px;
+  fill: #8a88a0;
+  font-family: var(--mono);
+  pointer-events: none;
+}
+.dp-const {
+  fill: #b07f00;
+}
+.dp-wire {
+  fill: none;
+  stroke: #8a88a0;
+  stroke-width: 1.2;
+}
+.dp-edge.bus .dp-wire {
+  stroke-width: 2.4;
+  stroke: #7a74a8;
+}
+.dp-edge.on .dp-wire {
+  stroke: #2f9e44;
+  stroke-width: 2;
+}
+.dp-edge.hot .dp-wire {
+  stroke: #d6336c;
+}
+.dp-wire-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+}
+.dp-wire-label {
+  font-size: 9px;
+  font-family: var(--mono);
+  fill: #4a4860;
+  paint-order: stroke;
+  stroke: #fdfcff;
+  stroke-width: 3px;
+  pointer-events: none;
 }

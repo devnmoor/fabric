@@ -12,6 +12,13 @@ import {
   type Tutorial,
   type VariableBits,
 } from '@fabric/core';
+import {
+  findModules,
+  HDL_FILE_NAME,
+  MAX_FILE_BYTES,
+  projectHdlFiles,
+  RESERVED_FILE_NAMES,
+} from '@fabric/core';
 import { api, ApiError, errorMessage } from '../api/client';
 import type { ProjectDetails } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -21,6 +28,10 @@ import { LogoMark } from '../components/Logo';
 import { downloadBlob, slug } from '../lib/format';
 import { storage } from '../lib/storage';
 import { BlocklyWorkspace, type WorkspaceHandle } from './BlocklyWorkspace';
+import { CodeEditor, SV_TEMPLATE, V_TEMPLATE } from './CodeEditor';
+import { DatapathPanel } from './DatapathPanel';
+import { DebugPanel } from './DebugPanel';
+import { FsmPanel } from './FsmPanel';
 import { BuildPanel } from './BuildPanel';
 import { ProblemsPanel } from './ProblemsPanel';
 import { Stage } from './Stage';
@@ -32,7 +43,9 @@ import { VerilogPanel } from './VerilogPanel';
 type Mode =
   { kind: 'draft' } | { kind: 'project'; id: string } | { kind: 'tutorial'; tutorial: Tutorial };
 type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'error' | 'local' | 'readonly' | 'conflict';
-type Tab = 'problems' | 'verilog' | 'build' | 'tutorial';
+type Tab = 'problems' | 'verilog' | 'build' | 'tutorial' | 'debug' | 'fsm' | 'datapath';
+/** What the main area shows: the block workspace or one HDL file. */
+type Doc = 'blocks' | `file:${string}`;
 
 const DRAFT_KEY = 'fabric:draft';
 const tutorialKey = (id: string) => `fabric:tutorial:${id}`;
@@ -153,6 +166,14 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(mode.kind === 'tutorial' ? 'tutorial' : 'problems');
   const [varDialog, setVarDialog] = useState(false);
+  const [doc, setDoc] = useState<Doc>(() =>
+    initial.project.top.kind === 'hdl' && initial.project.files[0]
+      ? `file:${initial.project.files[0].name}`
+      : 'blocks',
+  );
+  const [reveal, setReveal] = useState<{ file: string; line: number; nonce: number } | null>(null);
+  const [wide, setWide] = useState(false);
+  const hdlInput = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const creating = useRef(false);
@@ -183,6 +204,18 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
   useEffect(() => {
     ws.current?.setProblems(diagnostics);
   }, [diagnostics]);
+
+  useEffect(() => {
+    ws.current?.setBreakpoints(sim.debug.blockBreakpoints);
+  }, [sim.debug.blockBreakpoints, project.workspace]);
+
+  const modules = useMemo(() => findModules(projectHdlFiles(project)), [project]);
+  const currentFile = doc.startsWith('file:')
+    ? project.files.find((f) => f.name === doc.slice(5))
+    : undefined;
+  useEffect(() => {
+    if (doc !== 'blocks' && !currentFile) setDoc('blocks');
+  }, [doc, currentFile]);
 
   // ------------------------------------------------------------------ saving
   // Saves never overlap: a change made while a save is in flight queues one more save, which
@@ -348,6 +381,102 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
     ws.current?.load(next.workspace);
   }
 
+  // ------------------------------------------------------------------ HDL files
+  function setTop(value: string) {
+    setProject((p) => ({
+      ...p,
+      top: value === '' ? { kind: 'blocks' } : { kind: 'hdl', module: value },
+    }));
+  }
+
+  function updateFile(name: string, content: string) {
+    setProject((p) => ({
+      ...p,
+      files: p.files.map((f) => (f.name === name ? { ...f, content } : f)),
+    }));
+  }
+
+  function checkFileName(name: string, except?: string): string | null {
+    if (!HDL_FILE_NAME.test(name))
+      return 'Use letters, digits, _ or -, ending in .sv (SystemVerilog) or .v (Verilog).';
+    if (RESERVED_FILE_NAMES.includes(name)) return 'Fabric uses that name itself.';
+    if (project.files.some((f) => f.name.toLowerCase() === name.toLowerCase() && f.name !== except))
+      return 'There is already a file with that name.';
+    return null;
+  }
+
+  async function newFile(ext: 'sv' | 'v') {
+    setMenuOpen(false);
+    const taken = new Set(project.files.map((f) => f.name));
+    let n = 1;
+    let suggestion = project.files.length === 0 ? `main.${ext}` : `module${n}.${ext}`;
+    while (taken.has(suggestion)) suggestion = `module${++n}.${ext}`;
+    const name = (await dialogs.prompt('File name', suggestion))?.trim();
+    if (!name) return;
+    const problem = checkFileName(name);
+    if (problem) return void (await dialogs.alert(problem));
+    const module = name.replace(/\.s?v$/, '').replace(/[^A-Za-z0-9_]/g, '_');
+    const content = name.endsWith('.sv') ? SV_TEMPLATE(module) : V_TEMPLATE(module);
+    const firstFile = project.files.length === 0;
+    const noBlocks = !(project.workspace.blocks?.blocks?.length ?? 0);
+    setProject((p) => ({
+      ...p,
+      files: [...p.files, { name, content }],
+      top: firstFile && noBlocks ? { kind: 'hdl', module } : p.top,
+    }));
+    setDoc(`file:${name}`);
+  }
+
+  async function renameFile(name: string) {
+    const next = (await dialogs.prompt('Rename file', name))?.trim();
+    if (!next || next === name) return;
+    const problem = checkFileName(next, name);
+    if (problem) return void (await dialogs.alert(problem));
+    setProject((p) => ({
+      ...p,
+      files: p.files.map((f) => (f.name === name ? { ...f, name: next } : f)),
+    }));
+    setDoc(`file:${next}`);
+  }
+
+  async function deleteFile(name: string) {
+    if (
+      !(await dialogs.confirm(`Delete ${name}? This can't be undone.`, {
+        confirmLabel: 'Delete',
+        danger: true,
+      }))
+    )
+      return;
+    setProject((p) => ({ ...p, files: p.files.filter((f) => f.name !== name) }));
+    setDoc('blocks');
+  }
+
+  async function importHdl(list: FileList) {
+    const added: { name: string; content: string }[] = [];
+    for (const file of Array.from(list)) {
+      const name = file.name.replace(/[^A-Za-z0-9_.-]/g, '_');
+      const problem = checkFileName(name);
+      if (problem) {
+        await dialogs.alert(`${file.name}: ${problem}`);
+        continue;
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        await dialogs.alert(`${file.name} is too big (over ${MAX_FILE_BYTES / 1024} KB).`);
+        continue;
+      }
+      added.push({ name, content: await file.text() });
+    }
+    if (added.length === 0) return;
+    setProject((p) => ({ ...p, files: [...p.files, ...added] }));
+    setDoc(`file:${added[0]!.name}`);
+  }
+
+  function openLine(file: string, line: number) {
+    if (!project.files.some((f) => f.name === file)) return;
+    setDoc(`file:${file}`);
+    setReveal({ file, line, nonce: Date.now() });
+  }
+
   async function duplicate() {
     setMenuOpen(false);
     if (!meta) return;
@@ -484,6 +613,21 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
                   Duplicate
                 </button>
               )}
+              <button role="menuitem" onClick={() => newFile('sv')}>
+                New SystemVerilog file (.sv)
+              </button>
+              <button role="menuitem" onClick={() => newFile('v')}>
+                New Verilog file (.v)
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  hdlInput.current?.click();
+                }}
+              >
+                Import .sv / .v files
+              </button>
               <button
                 role="menuitem"
                 onClick={() => {
@@ -509,6 +653,17 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
               )}
             </div>
           )}
+          <input
+            ref={hdlInput}
+            type="file"
+            accept=".sv,.v"
+            multiple
+            hidden
+            onChange={(e) => {
+              if (e.target.files) void importHdl(e.target.files);
+              e.target.value = '';
+            }}
+          />
           <input
             ref={fileInput}
             type="file"
@@ -541,6 +696,26 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
           {statusText[status]}
         </span>
         <div className="nav-spacer" />
+        <label className="top-picker" title="What runs on the virtual board and on the FPGA">
+          <span>Runs on the board</span>
+          <select
+            className="select select-small"
+            value={project.top.kind === 'hdl' ? project.top.module : ''}
+            onChange={(e) => setTop(e.target.value)}
+            disabled={readOnly}
+          >
+            <option value="">Blocks</option>
+            {modules.map((m) => (
+              <option key={`${m.file}:${m.name}`} value={m.name}>
+                module {m.name} ({m.file})
+              </option>
+            ))}
+            {project.top.kind === 'hdl' &&
+              !modules.some((m) => m.name === (project.top as { module: string }).module) && (
+                <option value={project.top.module}>module {project.top.module} (missing)</option>
+              )}
+          </select>
+        </label>
         {meta?.canEdit && (
           <>
             <Link className="bar-button" to={`/projects/${meta.id}`}>
@@ -574,19 +749,111 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
       )}
 
       <div className="editor-body">
-        <div className="workspace-pane">
-          <BlocklyWorkspace
-            ref={ws}
-            initial={initial.project.workspace}
-            variableBits={project.variableBits}
-            onChange={onWorkspaceChange}
-            onSelect={setSelected}
-            onCreateVariableClicked={() => setVarDialog(true)}
-          />
+        <div className={`workspace-pane ${wide ? 'hidden-by-wide' : ''}`}>
+          <div className="doc-tabs" role="tablist" aria-label="Open documents">
+            <button
+              role="tab"
+              aria-selected={doc === 'blocks'}
+              className={project.top.kind === 'blocks' ? 'is-top' : ''}
+              onClick={() => setDoc('blocks')}
+              title={project.top.kind === 'blocks' ? 'Runs on the board' : undefined}
+            >
+              Blocks
+            </button>
+            {project.files.map((f) => {
+              const isTop = modules.some(
+                (m) =>
+                  m.file === f.name && project.top.kind === 'hdl' && m.name === project.top.module,
+              );
+              const errors = diagnostics.filter(
+                (d) => d.file === f.name && d.severity === 'error',
+              ).length;
+              return (
+                <span
+                  key={f.name}
+                  className={`doc-tab ${doc === `file:${f.name}` ? 'active' : ''}`}
+                >
+                  <button
+                    role="tab"
+                    aria-selected={doc === `file:${f.name}`}
+                    className={isTop ? 'is-top' : ''}
+                    onClick={() => setDoc(`file:${f.name}`)}
+                    onDoubleClick={() => !readOnly && void renameFile(f.name)}
+                    title={`${isTop ? 'Runs on the board. ' : ''}Double-click to rename`}
+                  >
+                    {f.name}
+                    {errors > 0 && <span className="count">{errors}</span>}
+                  </button>
+                  {!readOnly && (
+                    <button
+                      className="doc-close"
+                      aria-label={`Delete ${f.name}`}
+                      onClick={() => void deleteFile(f.name)}
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+            {!readOnly && (
+              <button
+                className="doc-add"
+                onClick={() => void newFile('sv')}
+                title="New SystemVerilog file"
+              >
+                + File
+              </button>
+            )}
+            {currentFile && (
+              <button
+                className="doc-add doc-download"
+                onClick={() => downloadBlob(currentFile.name, currentFile.content, 'text/plain')}
+              >
+                Download {currentFile.name}
+              </button>
+            )}
+          </div>
+          <div className="doc-body" hidden={doc !== 'blocks'}>
+            <BlocklyWorkspace
+              ref={ws}
+              initial={initial.project.workspace}
+              variableBits={project.variableBits}
+              onChange={onWorkspaceChange}
+              onSelect={setSelected}
+              onCreateVariableClicked={() => setVarDialog(true)}
+              onToggleBreakpoint={sim.debug.toggleBlockBreakpoint}
+            />
+          </div>
+          {currentFile && (
+            <div className="doc-body">
+              <CodeEditor
+                value={currentFile.content}
+                onChange={(text) => updateFile(currentFile.name, text)}
+                readOnly={readOnly}
+                problems={diagnostics
+                  .filter((d) => d.file === currentFile.name && d.line)
+                  .map((d) => ({ line: d.line!, severity: d.severity, message: d.message }))}
+                reveal={reveal && reveal.file === currentFile.name ? reveal : null}
+              />
+            </div>
+          )}
         </div>
-        <aside className="side-pane">
+        <aside className={`side-pane ${wide ? 'wide' : ''}`}>
           <Stage sim={sim} />
           <div className="tabs" role="tablist">
+            <button
+              className="tab-expand"
+              onClick={() => setWide((w) => !w)}
+              title={
+                wide
+                  ? 'Make the panel narrow again'
+                  : 'Make the panel wide (for waveforms and diagrams)'
+              }
+              aria-pressed={wide}
+            >
+              {wide ? '⇥' : '⇤'}
+            </button>
             {mode.kind === 'tutorial' && (
               <button
                 role="tab"
@@ -603,8 +870,21 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
             >
               Problems {problemCount > 0 && <span className="count">{problemCount}</span>}
             </button>
+            <button role="tab" aria-selected={tab === 'debug'} onClick={() => setTab('debug')}>
+              Debug
+            </button>
+            <button role="tab" aria-selected={tab === 'fsm'} onClick={() => setTab('fsm')}>
+              FSM
+            </button>
+            <button
+              role="tab"
+              aria-selected={tab === 'datapath'}
+              onClick={() => setTab('datapath')}
+            >
+              Datapath
+            </button>
             <button role="tab" aria-selected={tab === 'verilog'} onClick={() => setTab('verilog')}>
-              Verilog
+              Code
             </button>
             <button role="tab" aria-selected={tab === 'build'} onClick={() => setTab('build')}>
               Build
@@ -621,7 +901,49 @@ function Editor({ mode, initial }: { mode: Mode; initial: Loaded }) {
             {tab === 'problems' && (
               <ProblemsPanel
                 diagnostics={diagnostics}
-                onSelect={(id) => ws.current?.selectBlock(id)}
+                onSelect={(id) => {
+                  setDoc('blocks');
+                  ws.current?.selectBlock(id);
+                }}
+                onOpenLine={openLine}
+                analyzing={sim.hdl.state === 'analyzing'}
+                kind={sim.kind}
+              />
+            )}
+            {tab === 'debug' && (
+              <DebugPanel
+                sim={sim}
+                onSelectBlock={(id) => {
+                  setDoc('blocks');
+                  ws.current?.selectBlock(id);
+                }}
+                selectedBlockId={selected}
+                onOpenLine={openLine}
+              />
+            )}
+            {tab === 'fsm' && (
+              <FsmPanel
+                sim={sim}
+                layouts={project.layouts}
+                onLayoutChange={(id, positions) =>
+                  setProject((p) => ({ ...p, layouts: { ...p.layouts, [id]: positions } }))
+                }
+                onSelectBlock={(id) => {
+                  setDoc('blocks');
+                  ws.current?.selectBlock(id);
+                }}
+                onOpenLine={openLine}
+              />
+            )}
+            {tab === 'datapath' && (
+              <DatapathPanel
+                sim={sim}
+                project={project}
+                onOpenLine={openLine}
+                onSelectBlock={(id) => {
+                  setDoc('blocks');
+                  ws.current?.selectBlock(id);
+                }}
               />
             )}
             {tab === 'verilog' && (

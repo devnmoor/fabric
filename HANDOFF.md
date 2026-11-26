@@ -159,9 +159,32 @@ Interpret incomplete wording in the most useful, technically sound way and recor
   (restore checkpoint + replay recorded inputs), `stepTicks(n)`, `setInput` for non-board HDL
   inputs, speed 10×. Block `Simulator` gained `checkpoint()/restore()/scriptRegisters()`.
   Deps added to web: CodeMirror 6 (+ legacy verilog mode), `@dagrejs/dagre`, `elkjs`.
-- NEXT (web UI, in order): code editor + file tabs + top picker (EditorPage), Debug panel
-  (waveforms, breakpoints UI incl. Blockly context menu), FSM panel + diagram, datapath panel,
-  then designers, then M4 blocks.
+- DONE + browser-tested (`scripts/e2e-hdl.mjs`, also in CI): HDL editing and the three
+  visual tools.
+  - Editor: document tabs over the main area (Blocks + one tab per HDL file, ▶ marks what runs,
+    double-click renames, × deletes, "+ File", per-file download), File menu "New
+    SystemVerilog/Verilog file" (templates in `CodeEditor.tsx`) and "Import .sv / .v files",
+    "Runs on the board" picker (Blocks or any module found by `findModules`), problems with
+    file:line jump to the line. `CodeEditor.tsx` = CodeMirror 6 + legacy verilog mode + lint
+    markers. Side tabs: Problems, Debug, FSM, Datapath, Code (was "Verilog"), Build; ⇤ widens
+    the side pane.
+  - Debug tab (`DebugPanel.tsx`, `debug/Waveform.tsx`): Start/Continue/Pause, Step, +10, +100,
+    ◀ Back (time travel), canvas waveforms (add/remove signals, dec/hex/bin, zoom, pan,
+    follow, cursor, "Rewind to tick N"), VCD export, watchpoints, block breakpoints (Blockly
+    right-click "Add breakpoint", red dashed outline), inputs for non-board HDL ports, table of
+    all values at the cursor.
+  - FSM tab (`FsmPanel.tsx`, `diagrams/FsmDiagram.tsx`): per block script, per HDL state
+    register (auto candidates + any register ≤ 10 bits), and "observed" from history;
+    dagre layout, drag (saved to `project.layouts`), pan/zoom, live current state, click → block
+    or source line. Self loops on the left, initial arrow top-right.
+  - Datapath tab (`DatapathPanel.tsx`, `diagrams/datapath.ts`, `DatapathDiagram.tsx`): ELK
+    layered layout of the Yosys netlist (HDL top, or the Verilog generated from blocks via
+    `/api/hdl/analyze` as `blocks.v`); live values on wires (HDL: live sim; blocks: shadow
+    `NetlistSimulator` replaying recorded inputs); click → source line / block. >250 cells:
+    partial with "Show everything".
+  - Fixed: `negate()` no longer flips compound conditions.
+- NEXT: FSM designer + datapath designer (generate SV via `hdl/generate.ts`), Code tab
+  .sv download + "Convert blocks to an HDL file", M4 advanced blocks, docs.
 
 ### Earlier resume notes (session 1; steps 1 and 3 above are now done)
 

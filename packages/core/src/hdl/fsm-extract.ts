@@ -199,7 +199,8 @@ function paren(text: string): string {
 export function negate(text: string): string {
   if (/^!\w[\w.[\]:]*$/.test(text)) return text.slice(1);
   if (/^!\(.*\)$/.test(text)) return text.slice(2, -1);
-  const cmp = /^([^=!<>]+) (==|!=|<|>=|>|<=) ([^=!<>]+)$/.exec(text);
+  // Only flip simple comparisons ("timer == 9"), never compound ones ("a || b == 9").
+  const cmp = /^([\w$.[\]:']+) (==|!=|<|>=|>|<=) ([\w$.[\]:']+)$/.exec(text);
   if (cmp) {
     const inverse: Record<string, string> = {
       '==': '!=',

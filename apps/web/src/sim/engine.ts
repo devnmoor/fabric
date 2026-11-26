@@ -42,6 +42,8 @@ export interface Engine {
   restore(checkpoint: unknown): void;
   /** Block ids each script is running (blocks only). */
   activeBlocks(): (string | null)[];
+  /** FSM state number of each script, 0 = idle (blocks only). */
+  scriptStates(): number[];
 }
 
 const bitsToNumber = (bits: boolean[]) => bits.reduce((n, on, i) => n | (on ? 1 << i : 0), 0);
@@ -126,6 +128,9 @@ export class BlocksEngine implements Engine {
   activeBlocks() {
     return this.sim.snapshot().activeBlocks;
   }
+  scriptStates() {
+    return this.sim.snapshot().scriptStates;
+  }
 }
 
 /** Runs an HDL design whose top module uses the board ports (any subset). */
@@ -207,6 +212,9 @@ export class HdlEngine implements Engine {
     this.switches = cp.switches;
   }
   activeBlocks() {
+    return [];
+  }
+  scriptStates() {
     return [];
   }
 }

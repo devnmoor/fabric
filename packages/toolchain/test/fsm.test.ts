@@ -109,3 +109,14 @@ endmodule`,
     expect(g.transitions.find((t) => t.from === 'v0' && t.to === 'v1')?.label).toBe('seen 2×');
   });
 });
+
+describe('negate', async () => {
+  const { negate } = await import('@fabric/core');
+  it('flips simple comparisons and wraps everything else', () => {
+    expect(negate('timer == 9')).toBe('timer != 9');
+    expect(negate('btn[0]')).toBe('!btn[0]');
+    expect(negate('!btn[0]')).toBe('btn[0]');
+    expect(negate('btn[0] || (timer == 9)')).toBe('!(btn[0] || (timer == 9))');
+    expect(negate('a && b')).toBe('!(a && b)');
+  });
+});
