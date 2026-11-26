@@ -16,7 +16,7 @@ export interface HardwareSources {
   /** Missing when the project has errors. */
   files?: {
     'fabric_core.v': string;
-    'top.v': string;
+    'fabric_board.v': string;
     constraints: { filename: string; text: string };
   };
 }
@@ -35,7 +35,7 @@ export function prepareHardware(
     diagnostics,
     files: {
       'fabric_core.v': emitVerilog(result.program).code,
-      'top.v': boardTopVerilog(board),
+      'fabric_board.v': boardTopVerilog(board),
       constraints: boardConstraints(board),
     },
   };

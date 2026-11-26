@@ -9,3 +9,8 @@ export { emitVerilog, type VerilogOutput } from './verilog/emit.js';
 export * from './boards/index.js';
 export * from './hardware.js';
 export * from './tutorials/index.js';
+
+// HDL (SystemVerilog / Verilog) support
+export * from './hdl/netlist.js';
+export * from './hdl/board-ports.js';
+export * from './hdl/sim.js';

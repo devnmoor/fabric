@@ -60,7 +60,7 @@ export function VerilogPanel({
   }
 
   const text = tab === 'core' ? generated.code : tab === 'top' ? top : pins.text;
-  const filename = tab === 'core' ? 'fabric_core.v' : tab === 'top' ? 'top.v' : pins.filename;
+  const filename = tab === 'core' ? 'fabric_core.v' : tab === 'top' ? 'fabric_board.v' : pins.filename;
   const lines = text.split('\n');
 
   return (
@@ -71,7 +71,7 @@ export function VerilogPanel({
             fabric_core.v
           </button>
           <button role="tab" aria-selected={tab === 'top'} onClick={() => setTab('top')}>
-            top.v
+            fabric_board.v
           </button>
           <button role="tab" aria-selected={tab === 'pins'} onClick={() => setTab('pins')}>
             {pins.filename}

@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads';
+import type { AnalyzeInput, AnalyzeResult } from './analyze.js';
 import type { BuildInput, BuildResult } from './build.js';
-import type { WorkerRequest, WorkerResponse } from './worker.js';
+import type { WorkerRequest, WorkerResponse, WorkerTask } from './worker.js';
 
 export interface BuildPoolOptions {
   /** Number of builds that may run at once (one worker thread each). Default 1. */
@@ -24,10 +25,12 @@ export class QueueFullError extends Error {
   }
 }
 
+type TaskResult = BuildResult | AnalyzeResult;
+
 interface Job {
   id: number;
-  input: BuildInput;
-  resolve: (result: BuildResult) => void;
+  task: WorkerTask;
+  resolve: (result: TaskResult) => void;
   started?: number;
 }
 
@@ -71,10 +74,19 @@ export class BuildPool {
 
   /** Queues a build. Resolves with the result (builds never reject; failures are results). */
   submit(input: BuildInput): Promise<BuildResult> {
+    return this.enqueue({ kind: 'build', input }) as Promise<BuildResult>;
+  }
+
+  /** Queues an HDL analysis (Yosys elaboration to a netlist). Never rejects except when full. */
+  analyze(input: AnalyzeInput): Promise<AnalyzeResult> {
+    return this.enqueue({ kind: 'analyze', input }) as Promise<AnalyzeResult>;
+  }
+
+  private enqueue(task: WorkerTask): Promise<TaskResult> {
     if (this.closed) return Promise.reject(new Error('BuildPool is closed'));
     if (this.queue.length >= this.maxQueue) return Promise.reject(new QueueFullError());
     return new Promise((resolve) => {
-      this.queue.push({ id: this.nextId++, input, resolve });
+      this.queue.push({ id: this.nextId++, task, resolve });
       this.pump();
     });
   }
@@ -95,8 +107,14 @@ export class BuildPool {
     );
   }
 
-  private failure(error: string, job: Job): BuildResult {
-    return { ok: false, error, log: '', durationMs: job.started ? Date.now() - job.started : 0 };
+  private failure(error: string, job: Job): TaskResult {
+    return {
+      ok: false,
+      error,
+      log: '',
+      messages: [],
+      durationMs: job.started ? Date.now() - job.started : 0,
+    };
   }
 
   private spawn(slot: Slot): Worker {
@@ -123,7 +141,7 @@ export class BuildPool {
     if (slot.job) this.finish(slot, this.failure(error, slot.job));
   }
 
-  private finish(slot: Slot, result: BuildResult): void {
+  private finish(slot: Slot, result: TaskResult): void {
     if (slot.timer) clearTimeout(slot.timer);
     slot.timer = null;
     const job = slot.job;
@@ -169,7 +187,7 @@ export class BuildPool {
           ),
         );
       }, this.timeoutMs);
-      worker.postMessage({ id: job.id, input: job.input } satisfies WorkerRequest);
+      worker.postMessage({ id: job.id, task: job.task } satisfies WorkerRequest);
     }
   }
 }

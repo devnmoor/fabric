@@ -28,8 +28,6 @@ export const BOARD_PORTS: BoardPortSpec[] = [
 
 /** Name of the parameter Fabric sets to the clock frequency (1000 in the simulator). */
 export const CLOCK_PARAM = 'CLK_HZ';
-/** The simulator runs one clock tick per millisecond, like the block simulator. */
-export const SIM_CLOCK_HZ = 1000;
 
 export interface TopPort {
   name: string;

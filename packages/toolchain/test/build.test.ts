@@ -8,7 +8,10 @@ function inputFor(boardId: BoardId, tutorialId = 'reaction'): BuildInput {
   if (!hw.files) throw new Error('project has errors');
   return {
     family: hw.board.family,
-    verilog: { 'fabric_core.v': hw.files['fabric_core.v'], 'top.v': hw.files['top.v'] },
+    verilog: {
+      'fabric_core.v': hw.files['fabric_core.v'],
+      'fabric_board.v': hw.files['fabric_board.v'],
+    },
     constraints: hw.files.constraints,
     nextpnrArgs: hw.board.nextpnrArgs,
     packDevice: hw.board.packDevice,
@@ -38,7 +41,8 @@ describe('buildBitstream', () => {
 
   it('reports Verilog errors as a failed build with a log', async () => {
     const input = inputFor('icebreaker');
-    input.verilog['top.v'] = 'module top(input CLK); this is not verilog endmodule';
+    input.verilog['fabric_board.v'] =
+      'module fabric_board(input CLK); this is not verilog endmodule';
     const result = await buildBitstream(input);
     expect(result.ok).toBe(false);
     if (!result.ok) {

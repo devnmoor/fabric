@@ -10,8 +10,10 @@ export type FpgaFamily = 'ice40' | 'gowin';
 
 export interface BuildInput {
   family: FpgaFamily;
-  /** Verilog sources by file name. The top module must be called `top`. */
+  /** Verilog/SystemVerilog sources by file name (`.sv` files are read as SystemVerilog). */
   verilog: Record<string, string>;
+  /** Top module (the board wrapper). Default `fabric_board`. */
+  top?: string;
   constraints: { filename: string; text: string };
   /** Device/package arguments for nextpnr, e.g. `['--up5k', '--package', 'sg48']`. */
   nextpnrArgs: string[];
@@ -53,8 +55,8 @@ export interface BuildFailure {
 
 export type BuildResult = BuildSuccess | BuildFailure;
 
-type Tree = { [name: string]: Tree | string | Uint8Array };
-type Command = (
+export type Tree = { [name: string]: Tree | string | Uint8Array };
+export type Command = (
   args?: string[],
   files?: Tree,
   options?: Record<string, unknown>,
@@ -62,7 +64,7 @@ type Command = (
 
 const LOGIC_RESOURCE: Record<FpgaFamily, string> = { ice40: 'ICESTORM_LC', gowin: 'LUT4' };
 
-class ToolError extends Error {
+export class ToolError extends Error {
   constructor(
     readonly tool: string,
     message: string,
@@ -73,7 +75,7 @@ class ToolError extends Error {
 
 const decoder = new TextDecoder();
 
-function asText(value: Tree[string] | undefined): string {
+export function asText(value: Tree[string] | undefined): string {
   if (value === undefined) return '';
   if (typeof value === 'string') return value;
   if (value instanceof Uint8Array) return decoder.decode(value);
@@ -87,7 +89,7 @@ function asBytes(value: Tree[string] | undefined): Uint8Array | null {
 }
 
 /** Runs one tool, collecting its console output. */
-async function run(
+export async function run(
   tool: string,
   command: Command,
   args: string[],
@@ -113,6 +115,11 @@ async function run(
     if (fileLog) log.push(fileLog.trimEnd());
     throw new ToolError(tool, `${tool} failed${code !== undefined ? ` (exit code ${code})` : ''}`);
   }
+}
+
+/** `read_verilog` commands for each file: `.sv` files as SystemVerilog. */
+export function readCommands(files: string[]): string {
+  return files.map((f) => `read_verilog ${f.endsWith('.sv') ? '-sv ' : ''}${f}`).join('; ');
 }
 
 /** Pulls the interesting lines (errors and warnings) out of a tool log. */
@@ -144,7 +151,7 @@ export async function buildBitstream(input: BuildInput): Promise<BuildResult> {
         '-l',
         'yosys.log',
         '-p',
-        `read_verilog ${verilogFiles.join(' ')}; ${synth} -top top -json design.json`,
+        `${readCommands(verilogFiles)}; ${synth} -top ${input.top ?? 'fabric_board'} -json design.json`,
       ],
       { ...input.verilog },
       log,

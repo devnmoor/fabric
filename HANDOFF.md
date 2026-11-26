@@ -115,7 +115,23 @@ Interpret incomplete wording in the most useful, technically sound way and recor
 - Not yet manually clicked through in a browser: the conflict dialog and the class
   account-creation UI (server side is tested). e2e still passes.
 
-### RESUME HERE (M2/M3 in progress, nothing below is wired up yet)
+### Session 2 progress (started 20:02 ET)
+
+- Verified on resume: working tree clean, `main` == `origin/main` (2a37e74), CI green on all
+  commits.
+- DONE + tested: `packages/core/src/hdl/sim.ts` (`NetlistSimulator`, exported from core) and
+  `packages/toolchain/src/analyze.ts` (`analyzeHdl`, `parseMessages`); `BuildPool.analyze()`
+  runs analysis jobs on the same worker (`worker.ts` takes `{kind:'build'|'analyze'}` tasks).
+  `packages/toolchain/test/hdl.test.ts`: 6 SV/Verilog designs (counter, enum FSM, memories with
+  sync+async reads and init, signed arithmetic/shifts/div/mod, async reset, generate +
+  hierarchy) match Icarus Verilog cycle by cycle for 300 random cycles; error tests (syntax
+  error with file/line, missing module, latch, derived clock, comb loop), snapshot/restore.
+- DONE: board wrapper renamed `top` → `fabric_board` (`BOARD_TOP`, file `fabric_board.v`);
+  `boardTopVerilog(board, design?)` can wrap an HDL top (connects only declared ports, narrower
+  widths, sets `CLK_HZ`). `buildBitstream` takes `top` (default `fabric_board`) and reads `.sv`
+  with `-sv`.
+
+### Earlier resume notes (session 1; steps 1 and 3 above are now done)
 
 Committed but **unused and untested** (not exported from `packages/core/src/index.ts` yet):
 

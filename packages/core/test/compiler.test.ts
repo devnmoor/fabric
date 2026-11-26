@@ -108,8 +108,8 @@ describe('boards', () => {
   it('generates a wrapper and constraints for every board', () => {
     for (const board of Object.values(BOARDS)) {
       const top = boardTopVerilog(board);
-      expect(top).toContain('module top (');
-      expect(top).toContain('fabric_core core (');
+      expect(top).toContain('module fabric_board (');
+      expect(top).toContain('fabric_core u_design (');
       const constraints = boardConstraints(board);
       expect(constraints.text).toContain(board.clockPin);
       for (const led of board.leds) expect(constraints.text).toContain(` ${led.pin}`);

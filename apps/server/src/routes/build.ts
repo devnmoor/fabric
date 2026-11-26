@@ -45,7 +45,7 @@ export async function buildRoutes(app: FastifyInstance) {
       try {
         result = await builds.build({
           family: board.family,
-          verilog: { 'fabric_core.v': hw.files['fabric_core.v'], 'top.v': hw.files['top.v'] },
+          verilog: { 'fabric_core.v': hw.files['fabric_core.v'], 'fabric_board.v': hw.files['fabric_board.v'] },
           constraints: hw.files.constraints,
           nextpnrArgs: board.nextpnrArgs,
           packDevice: board.packDevice,
