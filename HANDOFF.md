@@ -25,6 +25,23 @@ Ideas if the user asks for more: Scratch "add item / delete item" (dynamic list 
 multi-clock simulation, BRAM inference hints for big lists, collaborative editing, an
 "explain this transition" hover in FSM diagrams, more tutorials covering HDL and designers.
 
+### Session 3 (2026-11-25 22:02 ET): "for the datapath it says: yosys failed"
+
+- Could not reproduce in the cloud workspace: every tutorial (solution and starter), the empty
+  project and every sample program (incl. lists and bit operations) analyze fine, also 40 runs
+  in one worker without memory growth. The exact text "yosys failed" (no exit code) only came
+  from `run()` in `packages/toolchain/src/build.ts` when Yosys _crashed_ (WebAssembly trap or
+  JS exception) instead of exiting, and that path discarded the reason. Likely specific to the
+  user's Mac (Node version / memory) or a Yosys crash on her particular design.
+- Fix: `run()` now throws `ToolError(..., crashed = true)` with the reason ("yosys crashed
+  (RuntimeError: …)") and logs the stack; `analyzeHdl` retries with a lighter script (no
+  `opt`/`check`) after a crash and marks `crashed: true` if both fail; `BuildPool` retries a
+  crashed task once in a fresh worker (also when the worker thread dies);
+  `/api/hdl/analyze` logs crashes with the Yosys log tail and returns `log` for crashes; the
+  Datapath tab shows the reason, a "Try again" button and "Details". Test: `tool crashes` in
+  `packages/toolchain/test/hdl.test.ts`.
+- If she still sees it: ask for the message/Details text and `node -v` from her terminal.
+
 ## The user and what they asked for
 
 The user (Nora) asked, in order:

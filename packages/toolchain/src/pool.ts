@@ -32,6 +32,8 @@ interface Job {
   task: WorkerTask;
   resolve: (result: TaskResult) => void;
   started?: number;
+  /** Already retried once after a crash. */
+  retried?: boolean;
 }
 
 class Slot {
@@ -107,13 +109,14 @@ export class BuildPool {
     );
   }
 
-  private failure(error: string, job: Job): TaskResult {
+  private failure(error: string, job: Job, crashed = false): TaskResult {
     return {
       ok: false,
       error,
       log: '',
       messages: [],
       durationMs: job.started ? Date.now() - job.started : 0,
+      ...(crashed ? { crashed: true } : {}),
     };
   }
 
@@ -138,7 +141,7 @@ export class BuildPool {
     if (slot.worker !== worker) return;
     slot.worker = null;
     void worker.terminate();
-    if (slot.job) this.finish(slot, this.failure(error, slot.job));
+    if (slot.job) this.finish(slot, this.failure(error, slot.job, true));
   }
 
   private finish(slot: Slot, result: TaskResult): void {
@@ -146,6 +149,17 @@ export class BuildPool {
     slot.timer = null;
     const job = slot.job;
     slot.job = null;
+    if (job && !result.ok && result.crashed && !job.retried && !this.closed) {
+      // A crash can leave the worker in a bad state (e.g. out of WebAssembly memory). Start a
+      // fresh worker and try once more before giving up.
+      const worker = slot.worker;
+      slot.worker = null;
+      void worker?.terminate();
+      job.retried = true;
+      this.queue.unshift(job);
+      this.pump();
+      return;
+    }
     job?.resolve(result);
     this.pump();
     if (!slot.job) this.scheduleIdleStop(slot);

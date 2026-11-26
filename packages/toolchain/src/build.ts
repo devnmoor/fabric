@@ -51,6 +51,8 @@ export interface BuildFailure {
   error: string;
   log: string;
   durationMs: number;
+  /** A tool crashed (rather than rejecting the design); worth retrying in a fresh worker. */
+  crashed?: boolean;
 }
 
 export type BuildResult = BuildSuccess | BuildFailure;
@@ -68,6 +70,8 @@ export class ToolError extends Error {
   constructor(
     readonly tool: string,
     message: string,
+    /** The tool crashed (a WebAssembly trap or JavaScript error) instead of exiting. */
+    readonly crashed = false,
   ) {
     super(message);
   }
@@ -113,7 +117,12 @@ export async function run(
     const files = (error as { files?: Tree }).files;
     const fileLog = files ? asText(files[`${tool}.log`]) : '';
     if (fileLog) log.push(fileLog.trimEnd());
-    throw new ToolError(tool, `${tool} failed${code !== undefined ? ` (exit code ${code})` : ''}`);
+    if (code !== undefined) throw new ToolError(tool, `${tool} failed (exit code ${code})`);
+    // Not a normal exit: the tool crashed. Keep the reason, it's the only clue we get.
+    const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    log.push(`${tool} crashed: ${reason}`);
+    if (error instanceof Error && error.stack) log.push(error.stack);
+    throw new ToolError(tool, `${tool} crashed (${reason})`, true);
   }
 }
 
@@ -279,7 +288,13 @@ export async function buildBitstream(input: BuildInput): Promise<BuildResult> {
         : error instanceof Error
           ? `Toolchain error: ${error.message}`
           : 'Toolchain error');
-    return { ok: false, error: message, log: fullLog, durationMs: Date.now() - started };
+    return {
+      ok: false,
+      error: message,
+      log: fullLog,
+      durationMs: Date.now() - started,
+      ...(error instanceof ToolError && error.crashed ? { crashed: true } : {}),
+    };
   }
 }
 

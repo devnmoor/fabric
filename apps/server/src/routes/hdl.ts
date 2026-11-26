@@ -50,13 +50,22 @@ export async function hdlRoutes(app: FastifyInstance) {
           throw new HttpError(503, 'busy', 'The server is busy. Try again in a moment.');
         throw error;
       }
-      if (!result.ok)
+      if (!result.ok) {
+        // A design with mistakes is normal; a Yosys crash is worth knowing about.
+        if (result.crashed)
+          request.log.warn(
+            { top, files: files.map((f) => f.name), log: result.log.slice(-4000) },
+            `HDL analysis crashed: ${result.error}`,
+          );
         return {
           ok: false,
           error: result.error,
           messages: result.messages,
           durationMs: result.durationMs,
+          // The end of the Yosys log, so a crash can be reported with details.
+          ...(result.crashed ? { log: result.log.slice(-3000) } : {}),
         };
+      }
       return {
         ok: true,
         netlist: result.netlist,

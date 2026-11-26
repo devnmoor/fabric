@@ -36,8 +36,9 @@ export function DatapathPanel({
   onSelectBlock(id: string): void;
 }) {
   const [blocksModule, setBlocksModule] = useState<YosysModule | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; log?: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [showAll, setShowAll] = useState(false);
   const generated = useMemo(
     () =>
@@ -55,7 +56,12 @@ export function DatapathPanel({
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await api.post<{ ok: boolean; netlist?: YosysNetlist; error?: string }>(
+        const res = await api.post<{
+          ok: boolean;
+          netlist?: YosysNetlist;
+          error?: string;
+          log?: string;
+        }>(
           '/api/hdl/analyze',
           { files: [{ name: 'blocks.v', content: generated.code }], top: 'fabric_core' },
           { signal: controller.signal },
@@ -64,9 +70,9 @@ export function DatapathPanel({
         if (res.ok && res.netlist) {
           setBlocksModule(res.netlist.modules.fabric_core ?? null);
           setError(null);
-        } else setError(res.error ?? 'Could not build the datapath.');
+        } else setError({ message: res.error ?? 'Could not build the datapath.', log: res.log });
       } catch (e) {
-        if (!controller.signal.aborted) setError(errorMessage(e));
+        if (!controller.signal.aborted) setError({ message: errorMessage(e) });
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -75,7 +81,7 @@ export function DatapathPanel({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [generated]);
+  }, [generated, attempt]);
 
   const module = sim.kind === 'hdl' ? sim.hdl.module : blocksModule;
   const graph: DpGraph | null = useMemo(
@@ -149,7 +155,27 @@ export function DatapathPanel({
     );
   if (sim.kind === 'blocks' && !generated)
     return <p className="panel-empty">Fix the problems in your blocks first.</p>;
-  if (error) return <p className="panel-empty">{error}</p>;
+  if (error)
+    return (
+      <div className="panel-empty">
+        <p>The datapath couldn't be drawn: {error.message}</p>
+        <button
+          className="btn btn-ghost btn-small"
+          onClick={() => {
+            setError(null);
+            setAttempt((a) => a + 1);
+          }}
+        >
+          Try again
+        </button>
+        {error.log && (
+          <details>
+            <summary>Details</summary>
+            <pre className="code-preview">{error.log}</pre>
+          </details>
+        )}
+      </div>
+    );
   if (!graph || !layout || loading) return <Spinner label="Drawing the datapath…" />;
 
   return (

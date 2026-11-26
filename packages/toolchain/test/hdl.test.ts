@@ -338,3 +338,40 @@ describe('netlist simulator', () => {
     }
   });
 });
+
+describe('tool crashes', async () => {
+  const { run, ToolError } = await import('../src/build.js');
+  it('tells a crash (with its reason) from a normal error exit', async () => {
+    const log: string[] = [];
+    const crash = run(
+      'yosys',
+      () => {
+        // What a WebAssembly trap looks like.
+        throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+      },
+      [],
+      {},
+      log,
+    );
+    await expect(crash).rejects.toBeInstanceOf(ToolError);
+    await expect(crash).rejects.toMatchObject({
+      crashed: true,
+      message: 'yosys crashed (RuntimeError: unreachable)',
+    });
+    expect(log.join('\n')).toMatch(/yosys crashed: RuntimeError: unreachable/);
+
+    const exit = run(
+      'yosys',
+      () => {
+        throw Object.assign(new Error('Exited with status 1'), { code: 1 });
+      },
+      [],
+      {},
+      [],
+    );
+    await expect(exit).rejects.toMatchObject({
+      crashed: false,
+      message: 'yosys failed (exit code 1)',
+    });
+  });
+});

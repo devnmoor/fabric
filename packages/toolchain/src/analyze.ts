@@ -33,6 +33,8 @@ export interface AnalyzeSuccess {
 export interface AnalyzeFailure {
   ok: false;
   error: string;
+  /** Yosys crashed (rather than rejecting the design); worth retrying in a fresh worker. */
+  crashed?: boolean;
   messages: HdlMessage[];
   log: string;
   durationMs: number;
@@ -67,56 +69,78 @@ export async function analyzeHdl(input: AnalyzeInput): Promise<AnalyzeResult> {
   );
   const chparam = params.map(([k, v]) => ` -chparam ${k} ${v}`).join('');
 
-  const script = [
-    readCommands(names),
-    `hierarchy -check -top ${input.top}${chparam}`,
-    'proc',
-    'flatten',
-    'opt',
-    'memory -nomap',
-    'opt_clean',
-    'check',
-    'write_json netlist.json',
-  ].join('; ');
+  // The full script gives the clearest netlist. If Yosys crashes on it (a bug in one of the
+  // optimization passes for some designs), a lighter script without `opt`/`check` usually works
+  // and gives a netlist the simulator and diagrams handle just the same.
+  const scripts = [
+    [
+      readCommands(names),
+      `hierarchy -check -top ${input.top}${chparam}`,
+      'proc',
+      'flatten',
+      'opt',
+      'memory -nomap',
+      'opt_clean',
+      'check',
+      'write_json netlist.json',
+    ],
+    [
+      readCommands(names),
+      `hierarchy -check -top ${input.top}${chparam}`,
+      'proc',
+      'flatten',
+      'opt_clean',
+      'memory -nomap',
+      'opt_clean',
+      'write_json netlist.json',
+    ],
+  ];
 
-  try {
-    const { runYosys } = await import('@yowasp/yosys');
-    const out = await run(
-      'yosys',
-      runYosys as Command,
-      ['-q', '-l', 'yosys.log', '-p', script],
-      { ...input.files } as Tree,
-      log,
-    );
-    const messages = parseMessages(asText(out['yosys.log']));
-    const json = asText(out['netlist.json']);
-    if (!json) return fail('Yosys did not produce a netlist.', messages);
-    if (json.length > MAX_NETLIST_BYTES)
-      return fail(
-        'This design is too big to simulate in the browser. Simulate a smaller part of it (choose a different top module).',
-        messages,
+  let lastCrash: string | null = null;
+  for (const [attempt, steps] of scripts.entries()) {
+    try {
+      const { runYosys } = await import('@yowasp/yosys');
+      const out = await run(
+        'yosys',
+        runYosys as Command,
+        ['-q', '-l', 'yosys.log', '-p', steps.join('; ')],
+        { ...input.files } as Tree,
+        log,
       );
-    return {
-      ok: true,
-      netlist: JSON.parse(json),
-      messages,
-      log: log.join('\n'),
-      durationMs: Date.now() - started,
-    };
-  } catch (error) {
-    const messages = parseMessages(log.join('\n'));
-    const firstError = messages.find((m) => m.severity === 'error');
-    if (error instanceof ToolError || firstError)
-      return fail(
-        firstError
-          ? formatMessage(firstError)
-          : error instanceof Error
-            ? error.message
-            : String(error),
+      const messages = parseMessages(asText(out['yosys.log']));
+      const json = asText(out['netlist.json']);
+      if (!json) return fail('Yosys did not produce a netlist.', messages);
+      if (json.length > MAX_NETLIST_BYTES)
+        return fail(
+          'This design is too big to simulate in the browser. Simulate a smaller part of it (choose a different top module).',
+          messages,
+        );
+      if (attempt > 0) log.push('(used the lighter analysis script after a crash)');
+      return {
+        ok: true,
+        netlist: JSON.parse(json),
         messages,
-      );
-    return fail(error instanceof Error ? error.message : String(error), messages);
+        log: log.join('\n'),
+        durationMs: Date.now() - started,
+      };
+    } catch (error) {
+      if (error instanceof ToolError && error.crashed) {
+        lastCrash = error.message;
+        continue; // try the lighter script
+      }
+      const messages = parseMessages(log.join('\n'));
+      const firstError = messages.find((m) => m.severity === 'error');
+      if (firstError) return fail(formatMessage(firstError), messages);
+      return fail(error instanceof Error ? error.message : String(error), messages);
+    }
   }
+  return {
+    ...fail(
+      `Yosys crashed while reading this design (${lastCrash ?? 'unknown reason'}). Please report this with your project.`,
+      parseMessages(log.join('\n')),
+    ),
+    crashed: true,
+  };
 }
 
 export function formatMessage(m: HdlMessage): string {
